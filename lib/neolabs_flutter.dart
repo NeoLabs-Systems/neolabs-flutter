@@ -10,6 +10,7 @@ export 'src/auth_client.dart';
 export 'src/confirm_identity_dialog.dart';
 export 'src/credential_fields.dart';
 export 'src/forgot_password.dart';
+export 'src/home_banner.dart';
 export 'src/qr_polling.dart';
 export 'src/sign_in_layout.dart';
 export 'src/settings_blocks.dart';
