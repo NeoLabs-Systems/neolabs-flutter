@@ -117,7 +117,8 @@ class _NeoHomeBannerState extends State<NeoHomeBanner> {
   }
 
   void _maybeStart() {
-    if (_started || !widget.ready || !_pending) return;
+    // The flag is read on the first build, before a router may rewrite the address.
+    if (!_pending || _started || !widget.ready) return;
     _started = true;
     if (widget.fromLanding == null) _fromLandingPending = false;
     WidgetsBinding.instance.addPostFrameCallback((_) {
