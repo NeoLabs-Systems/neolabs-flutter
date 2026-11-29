@@ -30,7 +30,7 @@ String neoClientPlatform() {
 }
 
 /// Counts client events and hands them to the app's own server, which checks
-/// them against the app's manifest and forwards the sums to NeoData. Nothing
+/// them against the app's manifest and forwards the sums to NeoAnalytics. Nothing
 /// goes anywhere else, and the server drops events its manifest does not mark
 /// as client events.
 ///
@@ -118,7 +118,7 @@ class NeoTelemetryStrings {
     this.title = 'Usage statistics',
     this.description =
         'This server sends coarse, anonymous statistics to NeoLabs so we can see how the app is used. '
-        'Every value it may send is listed in the app\'s neodata.yaml. Turn it off with ANALYTICS_ENABLED=false.',
+        'Every value it may send is listed in the app\'s neoanalytics.yaml. Turn it off with ANALYTICS_ENABLED=false.',
     this.status = 'Status',
     this.on = 'On',
     this.off = 'Off',
