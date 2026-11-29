@@ -14,3 +14,4 @@ export 'src/qr_polling.dart';
 export 'src/sign_in_layout.dart';
 export 'src/settings_blocks.dart';
 export 'src/update.dart';
+export 'src/telemetry.dart';
