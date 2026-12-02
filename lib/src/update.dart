@@ -1,10 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import 'palette.dart';
 import 'settings_blocks.dart';
+import 'theme.dart';
 
 /// Updating a NeoLabs server from its admin pages: the banner that offers a new
 /// version and follows the update while it runs, and the updates settings. The
@@ -575,7 +575,9 @@ class NeoUpdateSettings extends StatelessWidget {
   final NeoUpdateController controller;
   final NeoUpdateStrings strings;
 
-  TextStyle _mono(double size) => GoogleFonts.geistMono(
+  TextStyle _mono(double size) => TextStyle(
+    fontFamily: kNeoFontMono,
+    package: kNeoFontPackage,
     fontSize: size,
     color: palette.textSecondary,
     height: 1.5,

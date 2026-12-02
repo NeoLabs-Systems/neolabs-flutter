@@ -1,14 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import 'auth_visuals.dart';
 import 'palette.dart';
+import 'theme.dart';
 
 /// The NeoLabs sign-in screen: a card with the app's mark set into its top
 /// edge, a centred heading, the phone sign-in code above the password form and
 /// quiet links under the card. Apps supply the wording and their own state.
-
-const Color _qrInk = Color(0xFF0E1511);
 
 /// The backdrop, scrolling and width of a sign-in screen. The content rises in
 /// once unless the platform asks for reduced motion.
@@ -375,7 +373,9 @@ class NeoQrSignInCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       status,
-                      style: GoogleFonts.geistMono(
+                      style: TextStyle(
+                        fontFamily: kNeoFontMono,
+                        package: kNeoFontPackage,
                         color: palette.textMuted,
                         fontSize: 11,
                         letterSpacing: 0.4,
@@ -415,7 +415,10 @@ class NeoQrSignInCard extends StatelessWidget {
                   color: NeoAuthQrPlate.paper,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(Icons.qr_code_2_rounded, color: _qrInk),
+                child: const Icon(
+                  Icons.qr_code_2_rounded,
+                  color: NeoAuthQrPlate.ink,
+                ),
               ),
               const SizedBox(width: 14),
               Expanded(

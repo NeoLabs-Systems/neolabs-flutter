@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'palette.dart';
+import 'theme.dart';
 
 class NeoSidebarButton extends StatefulWidget {
   const NeoSidebarButton({
+    super.key,
     required this.label,
     required this.icon,
     this.active = false,
@@ -12,10 +13,10 @@ class NeoSidebarButton extends StatefulWidget {
     this.compact = false,
     this.trailing,
     required this.onTap,
-    required this.palette,
+    this.palette,
   });
 
-  final NeoLabsPalette palette;
+  final NeoLabsPalette? palette;
   final String label;
   final IconData icon;
   final bool active;
@@ -34,6 +35,7 @@ class _NeoSidebarButtonState extends State<NeoSidebarButton> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = widget.palette ?? paletteOf(context);
     final active = widget.active;
     final radius = BorderRadius.circular(widget.compact ? 12 : 14);
     // Flat control-surface finish: the active row is a single accent wash —
@@ -41,9 +43,9 @@ class _NeoSidebarButtonState extends State<NeoSidebarButton> {
     // the fill plus the gold glyph, the way the sibling app states it.
     final decoration = BoxDecoration(
       color: active
-          ? widget.palette.accentMuted
+          ? palette.accentMuted
           : (_hovering
-                ? widget.palette.bgTertiary.withValues(alpha: 0.66)
+                ? palette.bgTertiary.withValues(alpha: 0.66)
                 : Colors.transparent),
       borderRadius: radius,
     );
@@ -71,9 +73,7 @@ class _NeoSidebarButtonState extends State<NeoSidebarButton> {
                   Icon(
                     widget.icon,
                     size: widget.iconSize,
-                    color: active
-                        ? widget.palette.accent
-                        : widget.palette.textMuted,
+                    color: active ? palette.accent : palette.textMuted,
                   ),
                   SizedBox(width: widget.compact ? 9 : 11),
                   Expanded(
@@ -81,13 +81,15 @@ class _NeoSidebarButtonState extends State<NeoSidebarButton> {
                       widget.label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.geist(
+                      style: TextStyle(
+                        fontFamily: kNeoFontSans,
+                        package: kNeoFontPackage,
                         fontSize: widget.fontSize,
                         fontWeight: FontWeight.w600,
                         letterSpacing: -0.1,
                         color: active
-                            ? widget.palette.textPrimary
-                            : widget.palette.textSecondary,
+                            ? palette.textPrimary
+                            : palette.textSecondary,
                       ),
                     ),
                   ),

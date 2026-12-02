@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'palette.dart';
+
 /// Password reset dialog. The host performs the request and supplies localized text.
 class NeoForgotPasswordDialog extends StatefulWidget {
   const NeoForgotPasswordDialog({
@@ -13,8 +15,9 @@ class NeoForgotPasswordDialog extends StatefulWidget {
     required this.submitLabel,
     required this.onSubmit,
     required this.errorBuilder,
-    required this.backgroundColor,
-    required this.textColor,
+    this.backgroundColor,
+    this.textColor,
+    this.palette,
   });
   final String initialAccount,
       title,
@@ -25,7 +28,8 @@ class NeoForgotPasswordDialog extends StatefulWidget {
       submitLabel;
   final Future<bool> Function(String account) onSubmit;
   final Widget Function(String) errorBuilder;
-  final Color backgroundColor, textColor;
+  final Color? backgroundColor, textColor;
+  final NeoLabsPalette? palette;
 
   @override
   State<NeoForgotPasswordDialog> createState() =>
@@ -67,46 +71,52 @@ class _NeoForgotPasswordDialogState extends State<NeoForgotPasswordDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    backgroundColor: widget.backgroundColor,
-    title: Text(widget.title),
-    content: SizedBox(
-      width: 420,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            widget.description,
-            style: TextStyle(color: widget.textColor, height: 1.45),
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: account,
-            keyboardType: TextInputType.emailAddress,
-            decoration: InputDecoration(labelText: widget.accountLabel),
-          ),
-          if (error != null) ...[
-            const SizedBox(height: 12),
-            widget.errorBuilder(error!),
+  Widget build(BuildContext context) {
+    final p = widget.palette ?? paletteOf(context);
+    return AlertDialog(
+      backgroundColor: widget.backgroundColor ?? p.bgSecondary,
+      title: Text(widget.title),
+      content: SizedBox(
+        width: 420,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              widget.description,
+              style: TextStyle(
+                color: widget.textColor ?? p.textSecondary,
+                height: 1.45,
+              ),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: account,
+              keyboardType: TextInputType.emailAddress,
+              decoration: InputDecoration(labelText: widget.accountLabel),
+            ),
+            if (error != null) ...[
+              const SizedBox(height: 12),
+              widget.errorBuilder(error!),
+            ],
           ],
-        ],
+        ),
       ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: busy ? null : () => Navigator.of(context).pop(),
-        child: Text(widget.cancelLabel),
-      ),
-      FilledButton(
-        onPressed: busy ? null : submit,
-        child: busy
-            ? const SizedBox.square(
-                dimension: 16,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
-            : Text(widget.submitLabel),
-      ),
-    ],
-  );
+      actions: [
+        TextButton(
+          onPressed: busy ? null : () => Navigator.of(context).pop(),
+          child: Text(widget.cancelLabel),
+        ),
+        FilledButton(
+          onPressed: busy ? null : submit,
+          child: busy
+              ? const SizedBox.square(
+                  dimension: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Text(widget.submitLabel),
+        ),
+      ],
+    );
+  }
 }

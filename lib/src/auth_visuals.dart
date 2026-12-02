@@ -3,8 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'palette.dart';
 
-const Color _qrDarkColor = Color(0xFF0E1511);
-
 /// The QR code on its paper plate: dark modules on a light ground so phone
 /// cameras read it in either theme.
 class NeoAuthQrPlate extends StatelessWidget {
@@ -16,6 +14,7 @@ class NeoAuthQrPlate extends StatelessWidget {
   });
 
   static const Color paper = Color(0xFFF4F1E8);
+  static const Color ink = Color(0xFF0E1511);
 
   final double size;
   final String? payload;
@@ -39,11 +38,11 @@ class NeoAuthQrPlate extends StatelessWidget {
               padding: EdgeInsets.zero,
               eyeStyle: const QrEyeStyle(
                 eyeShape: QrEyeShape.square,
-                color: _qrDarkColor,
+                color: ink,
               ),
               dataModuleStyle: const QrDataModuleStyle(
                 dataModuleShape: QrDataModuleShape.square,
-                color: _qrDarkColor,
+                color: ink,
               ),
             )
           : Center(
@@ -52,13 +51,13 @@ class NeoAuthQrPlate extends StatelessWidget {
                       dimension: 28,
                       child: CircularProgressIndicator(
                         strokeWidth: 2.5,
-                        color: _qrDarkColor,
+                        color: ink,
                       ),
                     )
                   : Icon(
                       Icons.qr_code_2_rounded,
                       size: size * 0.4,
-                      color: _qrDarkColor.withValues(alpha: 0.35),
+                      color: ink.withValues(alpha: 0.35),
                     ),
             ),
     );

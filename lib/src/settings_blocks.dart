@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import 'palette.dart';
+import 'theme.dart';
 
 /// The building blocks of settings and admin pages: a heading over rows that
 /// share one card. Apps supply the wording, the controls and the palette.
@@ -274,7 +274,9 @@ class _Tag extends StatelessWidget {
     ),
     child: Text(
       label.toUpperCase(),
-      style: GoogleFonts.geistMono(
+      style: TextStyle(
+        fontFamily: kNeoFontMono,
+        package: kNeoFontPackage,
         fontSize: 10,
         fontWeight: FontWeight.w600,
         letterSpacing: 0.8,
