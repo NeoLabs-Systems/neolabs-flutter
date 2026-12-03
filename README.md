@@ -23,6 +23,7 @@ Shared Flutter foundation for the NeoLabs apps (NeoAgent, NeoRouter, NeoCloud, N
 | `NeoHttpClient`, `NeoApiException`, `createNeoHttpClient` | Shared web/native HTTP transport (`X-NeoLabs-Client`, session cookies) and unified error envelope parser |
 | `NeoWebAuthnClient`, `createNeoWebAuthnClient` | Cross-platform WebAuthn / passkey ceremony client (`dart:js_interop` on web) |
 | `NeoTelemetry`, `NeoTelemetrySettings`, `neoClientHeader` | Manifest-checked client telemetry counter queue and admin transparency settings block |
+| `NeoBootSplash`, `NeoBootSplashMotion` | The NeoLabs boot screen: "NeoLabs" inked in by a reading band over the product name. Its web half (`assets/web/boot_splash.css` + `boot_splash.js`, linked from `web/index.html` with `data-product`) runs before Flutter loads; the widget continues on the same clock |
 | `NeoHomeBanner` | Dismissible banner shown when redirected from the landing page to `/app/?from=landing` |
 | `evaluateNeoPasswordStrength`, `parseNeoPairingLink`, `neoReloadPage` | Shared password policy evaluator, QR pairing URI parser, and web reload helper |
 

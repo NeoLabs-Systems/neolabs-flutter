@@ -1,6 +1,7 @@
 library;
 
 export 'src/auth_visuals.dart';
+export 'src/boot_splash.dart';
 export 'src/palette.dart';
 export 'src/sidebar.dart';
 export 'src/settings_layout.dart';
