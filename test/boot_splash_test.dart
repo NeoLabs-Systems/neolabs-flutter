@@ -63,4 +63,28 @@ void main() {
     expect(w, 420);
     expect(tester.hasRunningAnimations, isFalse);
   });
+
+  // The first frame on the web can lay out before the window has a size.
+  for (final size in const <Size>[Size.zero, Size(0, 600), Size(800, 0), Size(40, 30)]) {
+    testWidgets('NeoBootSplash survives a ${size.width}x${size.height} window', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Center(child: SizedBox.fromSize(size: size, child: const NeoBootSplash(product: 'NeoAgent'))),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('NeoBootSplash appears when a zero-sized window gets its size', (tester) async {
+    Widget at(Size size) => MaterialApp(
+      home: Center(child: SizedBox.fromSize(size: size, child: const NeoBootSplash(product: 'NeoAgent'))),
+    );
+    await tester.pumpWidget(at(Size.zero));
+    expect(find.text('NEOAGENT'), findsNothing);
+    await tester.pumpWidget(at(const Size(400, 600)));
+    expect(tester.takeException(), isNull);
+    expect(find.text('NEOAGENT'), findsOneWidget);
+  });
 }

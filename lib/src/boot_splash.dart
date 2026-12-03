@@ -144,6 +144,9 @@ class _NeoBootSplashState extends State<NeoBootSplash> with SingleTickerProvider
           color: palette.bgPrimary,
           child: LayoutBuilder(
             builder: (context, constraints) {
+              // The first web frame can lay out before the window has a size;
+              // with no area there is nothing to fit the word into.
+              if (constraints.biggest.isEmpty) return const SizedBox.expand();
               // 46px on a 390px phone, 64px from ~560px up, as in the CSS.
               final width = constraints.maxWidth.isFinite ? constraints.maxWidth : 1024.0;
               final size = (width * 0.118).clamp(44.0, 64.0);
