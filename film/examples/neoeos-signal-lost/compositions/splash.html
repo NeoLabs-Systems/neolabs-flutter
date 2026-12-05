@@ -1,0 +1,65 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #0e1511; overflow: hidden; }
+    #n-stage { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 56px; }
+    #n-word { display: flex; font-family: "NeoLabs Geist"; font-size: 230px; line-height: 1; letter-spacing: -0.03em; color: #707c71; }
+    #n-word span { display: inline-block; font-variation-settings: "wght" 120; opacity: 0; }
+    #n-product { display: flex; font-family: "Geist Mono"; font-weight: 500; font-size: 34px; line-height: 1.4; letter-spacing: 0.3em;
+      text-transform: uppercase; color: #aeb7a6; padding-left: 0.3em; }
+    #n-product span { opacity: 0; }
+    #n-flash { position: absolute; inset: 0; background: #e0f0e0; opacity: 0; }
+  </style>
+  <div id="root" data-composition-id="splash" data-width="1920" data-height="1080">
+    <div id="n-stage">
+      <div id="n-word"><span>N</span><span>e</span><span>o</span><span>L</span><span>a</span><span>b</span><span>s</span></div>
+      <div id="n-product"><span>N</span><span>e</span><span>o</span><span>E</span><span>O</span><span>S</span></div>
+    </div>
+    <div id="n-flash"></div>
+  </div>
+  <script>
+    (function () {
+      // The NeoLabs boot splash (neolabs-flutter lib/src/boot_splash.dart), timed for film:
+      // a hairline "NeoLabs" is inked in by the reading band, the band reads across once
+      // with gold, the product line appears, then a push and a hard cut to black.
+      const { clamp, lerp, seg, inOut, expoIn } = EOS;
+      const DIM = [112, 124, 113], TEXT = [236, 239, 229], ACC = [225, 176, 82];
+      const SPAN = 11;
+      const INK0 = 0.35, INK = 0.95;     // inking pass: letters ink in at 0.51..1.03 s, done 1.14 s
+      const READ0 = 1.15, READ = 0.75;   // one gold read across, 1.15..1.9 s
+      const CUT = 2.62;                  // hard cut to black; the barrage starts at 2.8 s
+      const letters = Array.from(document.querySelectorAll("#n-word span"));
+      const prod = Array.from(document.querySelectorAll("#n-product span"));
+      const stage = document.getElementById("n-stage");
+      const easeOut3 = x => { x = clamp(x, 0, 1); return 1 - Math.pow(1 - x, 3); };
+      const mix = (a, b, k) => [0, 1, 2].map(i => a[i] + (b[i] - a[i]) * k);
+      const rgb = c => `rgb(${c.map(Math.round).join(",")})`;
+      function draw(t) {
+        const on = t >= 0.22 && t < CUT;
+        const ink = (t - INK0) / INK * SPAN - 2;
+        const idle = clamp((t - 1.1) / 0.25, 0, 1);
+        const band = t > READ0 ? (t - READ0) / READ * SPAN - 2 : -10;
+        letters.forEach((el, i) => {
+          const inked = easeOut3((ink - i + 0.5) / 1.6);
+          const d = band - i;
+          const lit = Math.exp(-(d * d) / 1.6) * idle;
+          const base = mix(DIM, mix(TEXT, DIM, 0.4 * idle), inked);
+          const c = mix(mix(base, TEXT, lit), ACC, 0.55 * lit * lit);
+          el.style.opacity = on ? 1 : 0;
+          el.style.fontVariationSettings = `"wght" ${120 + 300 * inked + 260 * lit}`;
+          el.style.color = rgb(c);
+        });
+        prod.forEach((el, i) => { el.style.opacity = on && t >= 1.55 + i * 0.035 ? 1 : 0; });
+        const z = lerp(1.0, 1.06, inOut(seg(t, 0, 2.4))) * lerp(1, 1.22, expoIn(seg(t, 2.38, CUT)));
+        stage.style.transform = `scale(${z})`;
+      }
+      const P = { t: 0 };
+      const tl = gsap.timeline({ paused: true });
+      tl.to(P, { t: 2.8, duration: 2.8, ease: "none", onUpdate: () => draw(P.t) }, 0);
+      tl.set("#n-flash", { opacity: 0 }, 0);
+      tl.to("#n-flash", { opacity: 0.5, duration: 0.033 }, 1.14);
+      tl.to("#n-flash", { opacity: 0, duration: 0.033 }, 1.173);
+      draw(0);
+      window.__timelines["splash"] = tl;
+    })();
+  </script>
+</template>

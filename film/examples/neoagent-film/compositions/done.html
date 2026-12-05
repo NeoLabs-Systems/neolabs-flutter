@@ -1,0 +1,43 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #0e1511; overflow: hidden; }
+    #v-glow { position: absolute; inset: 0; background: radial-gradient(ellipse 60% 55% at 40% 50%, rgba(125,191,134,0.10), rgba(125,191,134,0) 70%); opacity: 0; }
+    #v-cam { position: absolute; inset: 0; transform-origin: 30% 50%; }
+    #v-kick { position: absolute; left: 244px; top: 230px; font-family: "Geist Mono"; font-weight: 500; font-size: 32px; letter-spacing: 0.1em;
+      text-transform: uppercase; color: #7dbf86; opacity: 0; }
+    .v-row { position: absolute; left: 240px; height: 150px; display: flex; align-items: center; gap: 44px; opacity: 0;
+      font-family: "Fraunces"; font-weight: 560; font-size: 96px; letter-spacing: -0.02em; color: #e0f0e0; }
+    .v-ok { width: 88px; height: 88px; flex: none; }
+    .v-ok circle { fill: #7dbf86; }
+    .v-ok path { fill: none; stroke: #0e1511; stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 60; stroke-dashoffset: 60; }
+    #v-bar { position: absolute; left: 244px; top: 290px; height: 4px; width: 0; background: #7dbf86; border-radius: 2px; }
+  </style>
+  <div id="root" data-composition-id="done" data-width="1920" data-height="1080">
+    <div id="v-glow"></div>
+    <div id="v-cam">
+      <div id="v-kick">Run completed // 03:12</div>
+      <div id="v-bar"></div>
+      <div class="v-row" id="v-r0" style="top:320px"><svg class="v-ok" viewBox="0 0 88 88"><circle cx="44" cy="44" r="44"/><path d="M25 45 L38 58 L63 31"/></svg>Rebooked: 09:40, seat 11C</div>
+      <div class="v-row" id="v-r1" style="top:500px"><svg class="v-ok" viewBox="0 0 88 88"><circle cx="44" cy="44" r="44"/><path d="M25 45 L38 58 L63 31"/></svg>Calendar moved</div>
+      <div class="v-row" id="v-r2" style="top:680px"><svg class="v-ok" viewBox="0 0 88 88"><circle cx="44" cy="44" r="44"/><path d="M25 45 L38 58 L63 31"/></svg>Hotel told</div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      // Three rows land one by one: each slides in, its check circle punches, then the tick draws itself.
+      const tl = gsap.timeline({ paused: true });
+      tl.fromTo("#v-cam", { scale: 1.06, x: 30 }, { scale: 1.0, x: -20, duration: 4.0, ease: "power2.out" }, 0);
+      tl.to("#v-glow", { opacity: 1, duration: 0.8, ease: "power2.out" }, 0.1);
+      tl.set("#v-kick", { opacity: 1 }, 0.15);
+      tl.to("#v-bar", { width: 1100, duration: 1.4, ease: "power2.inOut" }, 0.3);
+      [0, 1, 2].forEach(i => {
+        const at = 0.4 + i * 0.5, row = "#v-r" + i;
+        tl.fromTo(row, { opacity: 0, x: 90 }, { opacity: 1, x: 0, duration: 0.35, ease: "expo.out" }, at);
+        tl.fromTo(row + " .v-ok", { scale: 0.3 }, { scale: 1, duration: 0.4, ease: "back.out(2.6)" }, at);
+        tl.to(row + " .v-ok path", { strokeDashoffset: 0, duration: 0.22, ease: "power2.out" }, at + 0.12);
+      });
+      tl.fromTo("#v-r0", { scale: 1 }, { scale: 1.0, duration: 0.01 }, 3.99);
+      window.__timelines["done"] = tl;
+    })();
+  </script>
+</template>

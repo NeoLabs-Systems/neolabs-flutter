@@ -1,0 +1,106 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #0e1511; overflow: hidden; }
+    #w-world { position: absolute; inset: 0; transform-origin: 980px 570px; }
+    #w-cv { position: absolute; inset: 0; width: 1920px; height: 1080px; }
+    #w-head { position: absolute; left: 0; right: 0; top: 100px; text-align: center; font-family: "Fraunces"; font-weight: 560; font-size: 104px;
+      line-height: 1; letter-spacing: -0.02em; color: #e0f0e0; opacity: 0; }
+    #w-head em { font-style: italic; font-weight: 420; color: #e1b052; }
+    .w-name { position: absolute; left: 150px; width: 380px; text-align: right; font-family: "Geist"; font-weight: 500; font-size: 56px; color: #e0f0e0; opacity: 0; line-height: 1; text-shadow: 0 0 10px #0e1511, 0 0 4px #0e1511; }
+    #w-tile { position: absolute; left: 905px; top: 495px; width: 150px; height: 150px; opacity: 0; }
+    #w-ep { position: absolute; left: 830px; top: 680px; width: 300px; text-align: center; font-family: "Geist Mono"; font-weight: 500; font-size: 32px;
+      letter-spacing: 0.04em; color: #aeb7a6; white-space: nowrap; opacity: 0; }
+    #w-app { position: absolute; left: 1440px; top: 500px; width: 330px; height: 140px; border: 2px solid rgba(224,240,224,0.35); border-radius: 18px;
+      background: #141c17; display: flex; align-items: center; justify-content: center; font-family: "Geist"; font-weight: 500; font-size: 52px; color: #e0f0e0; opacity: 0; }
+  </style>
+  <div id="root" data-composition-id="what" data-width="1920" data-height="1080">
+    <div id="w-world">
+      <canvas id="w-cv" width="1920" height="1080"></canvas>
+      <div class="w-name" id="w-n0" style="top:322px">Groq</div>
+      <div class="w-name" id="w-n1" style="top:432px">Gemini</div>
+      <div class="w-name" id="w-n2" style="top:542px">Mistral</div>
+      <div class="w-name" id="w-n3" style="top:652px">Cerebras</div>
+      <div class="w-name" id="w-n4" style="top:762px">OpenRouter</div>
+      <svg id="w-tile" viewBox="0 0 100 100"><rect width="100" height="100" rx="22.5" fill="#5a5a40"/>
+        <g fill="none" stroke="#ecefe5" stroke-width="5" stroke-linecap="round">
+          <circle cx="50" cy="50" r="17" stroke-dasharray="78 29" transform="rotate(-35 50 50)"/>
+          <circle cx="50" cy="50" r="30" stroke-dasharray="150 39" transform="rotate(70 50 50)"/></g>
+        <circle cx="50" cy="50" r="7" fill="#ecefe5"/><circle cx="50" cy="20" r="5.6" fill="#e1b052"/></svg>
+      <div id="w-ep">localhost:4600/v1</div>
+      <div id="w-app">Your app</div>
+    </div>
+    <div id="w-head">Every model. <em>One endpoint.</em></div>
+  </div>
+  <script>
+    (function () {
+      // What NeoRouter is, in one picture: a cloud of providers funnels into one endpoint, out to your app.
+      // The green route is the best provider right now; it moves once, with a fast trace.
+      const { C, rng, clamp, lerp, seg, expoOut, inOut, packets } = NR;
+      const cv = document.getElementById("w-cv");
+      const g = cv.getContext("2d");
+      const world = document.getElementById("w-world");
+      const NX = 580, ys = [350, 460, 570, 680, 790], R = [980, 570], A = [1440, 570];
+      const RIN = [R[0] - 80, R[1]];
+      const Rn = rng(12);
+      const cloud = Array.from({ length: 64 }, () => ({
+        sx: -400 + Rn() * 900, sy: -200 + Rn() * 1480, ex: 40 + Rn() * 640, ey: 120 + Rn() * 860, d: Rn() * 0.5, sp: 300 + Rn() * 500, gap: 80 + Rn() * 140, gr: Rn() > 0.85,
+      }));
+      function draw(t) {
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.fillStyle = C.ground; g.fillRect(0, 0, 1920, 1080);
+        // The cloud: every other provider and model flies in and funnels into the endpoint.
+        cloud.forEach(n => {
+          const k = expoOut(seg(t, n.d, n.d + 0.9));
+          const x = lerp(n.sx, n.ex, k), y = lerp(n.sy, n.ey, k);
+          g.strokeStyle = "rgba(224,240,224,0.05)"; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y); g.lineTo(RIN[0], RIN[1]); g.stroke();
+          packets(x, y, RIN[0], RIN[1], t, n.sp, n.gap, (px, py) => { g.fillStyle = n.gr ? "rgba(125,191,134,0.55)" : "rgba(224,240,224,0.3)"; g.fillRect(px - 2, py - 2, 4, 4); });
+          g.fillStyle = "rgba(224,240,224,0.35)"; g.beginPath(); g.arc(x, y, 3.5, 0, 6.283); g.fill();
+        });
+        const best = t < 2.4 ? 0 : 1; // Groq, then Gemini
+        ys.forEach((y, i) => {
+          const k = expoOut(seg(t, 0.25 + i * 0.08, 0.75 + i * 0.08)); if (k <= 0) return;
+          const ex = lerp(NX, RIN[0], k), ey = lerp(y, RIN[1], k);
+          const on = i === best;
+          g.strokeStyle = on ? C.green : "rgba(224,240,224,0.18)"; g.lineWidth = on ? 4 : 2;
+          g.beginPath(); g.moveTo(NX, y); g.lineTo(ex, ey); g.stroke();
+          if (k >= 1) packets(NX, y, RIN[0], RIN[1], t, on ? 760 : 320, on ? 40 : 90, (x, yy) => {
+            g.fillStyle = on ? C.green : "rgba(224,240,224,0.45)"; const s = on ? 9 : 5; g.fillRect(x - s / 2, yy - s / 2, s, s); });
+          g.fillStyle = on ? C.green : "rgba(224,240,224,0.7)"; g.beginPath(); g.arc(NX, y, on ? 10 : 7, 0, 6.283); g.fill();
+        });
+        // The switch: a bright, fast trace along the new best route.
+        const sw = seg(t, 2.4, 2.65);
+        if (sw > 0 && sw < 1) {
+          const hx = lerp(NX, RIN[0], expoOut(sw)), hy = lerp(ys[1], RIN[1], expoOut(sw));
+          const tx = lerp(NX, RIN[0], expoOut(Math.max(0, sw - 0.35))), ty = lerp(ys[1], RIN[1], expoOut(Math.max(0, sw - 0.35)));
+          g.strokeStyle = "#e9f6e6"; g.lineWidth = 7; g.beginPath(); g.moveTo(tx, ty); g.lineTo(hx, hy); g.stroke();
+        }
+        // Endpoint heartbeat: a ring on every beat.
+        for (let b = 0; b < 9; b++) {
+          const k = seg(t, 0.6 + b * 0.5, 1.4 + b * 0.5); if (k <= 0 || k >= 1) continue;
+          g.strokeStyle = `rgba(224,240,224,${0.22 * (1 - k)})`; g.lineWidth = 2; g.beginPath(); g.arc(R[0], R[1], 90 + 160 * expoOut(k), 0, 6.283); g.stroke();
+        }
+        // Out to your app.
+        const k2 = expoOut(seg(t, 0.9, 1.3));
+        if (k2 > 0) {
+          g.strokeStyle = C.green; g.lineWidth = 5; g.beginPath(); g.moveTo(R[0] + 80, R[1]); g.lineTo(lerp(R[0] + 80, A[0], k2), R[1]); g.stroke();
+          if (k2 >= 1) packets(R[0] + 80, R[1], A[0], R[1], t, 760, 36, (x, y) => { g.fillStyle = C.green; g.fillRect(x - 5, y - 5, 10, 10); });
+        }
+        world.style.transform = `scale(${lerp(1.0, 1.07, inOut(seg(t, 0, 4.2)))})`;
+      }
+      const P = { t: 0 };
+      const tl = gsap.timeline({ paused: true });
+      tl.to(P, { t: 4.2, duration: 4.2, ease: "none", onUpdate: () => draw(P.t) }, 0);
+      [0, 1, 2, 3, 4].forEach(i => tl.set("#w-n" + i, { opacity: 1 }, 0.15 + i * 0.08));
+      tl.fromTo("#w-tile", { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 0.35, ease: "expo.out" }, 0.6);
+      tl.set("#w-ep", { opacity: 1 }, 0.8);
+      tl.set("#w-app", { opacity: 1 }, 1.0);
+      tl.set("#w-head", { opacity: 1 }, 1.3);
+      tl.set("#w-n0", { color: "#e0f0e0" }, 0);
+      tl.set("#w-n0", { color: "#7dbf86" }, 0.6);
+      tl.set("#w-n0", { color: "#e0f0e0" }, 2.4);
+      tl.set("#w-n1", { color: "#7dbf86" }, 2.55);
+      draw(0);
+      window.__timelines["what"] = tl;
+    })();
+  </script>
+</template>

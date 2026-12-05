@@ -1,0 +1,51 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #0e1511; overflow: hidden; }
+    #m-cv { position: absolute; inset: 0; width: 100%; height: 100%; }
+    #m-kick { position: absolute; left: 124px; top: 380px; font-family: "Geist Mono"; font-weight: 500; font-size: 32px; letter-spacing: 0.1em;
+      text-transform: uppercase; color: #aeb7a6; opacity: 0; }
+    #m-head { position: absolute; left: 120px; top: 440px; font-family: "Fraunces"; font-weight: 560; font-size: 132px; letter-spacing: -0.02em;
+      line-height: 1.0; color: #e0f0e0; opacity: 0; }
+    #m-flash { position: absolute; inset: 0; background: #e0f0e0; opacity: 0; }
+  </style>
+  <div id="root" data-composition-id="mail" data-width="1920" data-height="1080">
+    <canvas id="m-cv" width="1920" height="1080"></canvas>
+    <div id="m-kick">Gmail // 03:07</div>
+    <div id="m-head">Flight<br>cancelled.</div>
+    <div id="m-flash"></div>
+  </div>
+  <script>
+    (function () {
+      // One image: the mail that fires the trigger. The departure time, struck out.
+      const { C, lerp, seg, expoOut, expoIn, rr } = NL;
+      const cv = document.getElementById("m-cv");
+      const g = cv.getContext("2d");
+      function draw(t) {
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.fillStyle = C.ground; g.fillRect(0, 0, 1920, 1080);
+        const s = lerp(1.25, 1.0, expoOut(seg(t, 0, 0.35))) * lerp(1, 1.05, seg(t, 0.35, 2.24)) * lerp(1, 1.5, expoIn(seg(t, 1.9, 2.24)));
+        const cx = 1300, cy = 540;
+        g.setTransform(s, 0, 0, s, cx * (1 - s), cy * (1 - s));
+        rr(g, 860, 230, 880, 620, 32); g.fillStyle = C.panel; g.fill(); g.strokeStyle = "rgba(236,239,229,0.6)"; g.lineWidth = 3; g.stroke();
+        g.strokeStyle = C.ink2; g.lineWidth = 8; g.lineJoin = "round";
+        rr(g, 1180, 300, 240, 170, 18); g.stroke();
+        g.beginPath(); g.moveTo(1184, 308); g.lineTo(1300, 400); g.lineTo(1416, 308); g.stroke();
+        g.font = '560 230px "Fraunces"'; g.fillStyle = C.soft; g.textBaseline = "middle"; g.textAlign = "center";
+        g.fillText("07:15", 1300, 660); g.textAlign = "left";
+        const k = expoOut(seg(t, 0.45, 0.75));
+        g.strokeStyle = C.ink2; g.lineWidth = 12; g.lineCap = "round";
+        g.beginPath(); g.moveTo(1010, 668); g.lineTo(1010 + 580 * k, 668); g.stroke();
+      }
+      const P = { t: 0 };
+      const tl = gsap.timeline({ paused: true });
+      tl.to(P, { t: 2.24, duration: 2.24, ease: "none", onUpdate: () => draw(P.t) }, 0);
+      tl.set("#m-kick", { opacity: 1 }, 0.1);
+      tl.set("#m-head", { opacity: 1 }, 0.45);
+      tl.set("#m-flash", { opacity: 0 }, 0);
+      tl.to("#m-flash", { opacity: 0.6, duration: 0.033 }, 0);
+      tl.to("#m-flash", { opacity: 0, duration: 0.033 }, 0.066);
+      draw(0);
+      window.__timelines["mail"] = tl;
+    })();
+  </script>
+</template>

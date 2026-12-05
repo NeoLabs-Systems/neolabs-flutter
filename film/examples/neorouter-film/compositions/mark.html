@@ -1,0 +1,60 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #0e1511; overflow: hidden; }
+    #m-glow { position: absolute; inset: 0; background: radial-gradient(ellipse 50% 45% at 50% 48%, rgba(225,176,82,0.09), rgba(225,176,82,0) 70%); opacity: 0; }
+    #m-cv { position: absolute; inset: 0; width: 100%; height: 100%; }
+    #m-tile, #m-rings, #m-dot { position: absolute; left: 527px; top: 350px; width: 170px; height: 170px; }
+    #m-tile, #m-rings { opacity: 0; }
+    #m-dot { opacity: 0; }
+    #m-word { position: absolute; left: 737px; top: 352px; font-family: "Fraunces"; font-weight: 560; font-size: 156px; line-height: 1.05;
+      letter-spacing: -0.02em; color: #e0f0e0; clip-path: inset(0 100% 0 0); }
+    #m-tag { position: absolute; left: 0; right: 0; top: 600px; text-align: center; font-family: "Fraunces"; font-weight: 560; font-size: 64px;
+      letter-spacing: -0.01em; color: #e0f0e0; opacity: 0; }
+    #m-tag em { font-style: italic; font-weight: 420; }
+    #m-sub { position: absolute; left: 0; right: 0; top: 700px; text-align: center; font-family: "Geist Mono"; font-weight: 500; font-size: 28px;
+      letter-spacing: 0.14em; text-transform: uppercase; color: #828c7c; opacity: 0; }
+  </style>
+  <div id="root" data-composition-id="mark" data-width="1920" data-height="1080">
+    <div id="m-glow"></div>
+    <canvas id="m-cv" width="1920" height="1080"></canvas>
+    <svg id="m-tile" viewBox="0 0 100 100"><rect width="100" height="100" rx="22.5" fill="#5a5a40"/></svg>
+    <svg id="m-rings" viewBox="0 0 100 100"><g fill="none" stroke="#ecefe5" stroke-width="5" stroke-linecap="round">
+      <circle cx="50" cy="50" r="17" stroke-dasharray="78 29" transform="rotate(-35 50 50)"/>
+      <circle cx="50" cy="50" r="30" stroke-dasharray="150 39" transform="rotate(70 50 50)"/></g>
+      <circle cx="50" cy="50" r="7" fill="#ecefe5"/></svg>
+    <svg id="m-dot" viewBox="0 0 100 100"><circle cx="50" cy="20" r="5.6" fill="#e1b052"/></svg>
+    <div id="m-word">NeoRouter</div>
+    <div id="m-tag">Every model. <em id="m-em">One endpoint.</em></div>
+    <div id="m-sub">Self-hosted AI gateway · NeoLabs</div>
+  </div>
+  <script>
+    (function () {
+      const { C, rng, clamp, lerp, seg, expoOut, inOut, packets, flock } = NR;
+      const cv = document.getElementById("m-cv");
+      const g = cv.getContext("2d");
+      const K = 1.7, LX = 527 + 50 * K, LY = 350 + 50 * K; // logo centre
+      function draw(t) {
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.fillStyle = C.ground; g.fillRect(0, 0, 1920, 1080);
+        if (t >= 1.3) return;
+        // The verdict's particles (already in flight at the cut) spiral onto the two rings; the centre dot gathers.
+        flock(g, t + 0.9);
+        const m = inOut(seg(t, 0.5, 1.3));
+        g.globalAlpha = m; g.fillStyle = C.ink2; g.beginPath(); g.arc(LX, LY, lerp(2, 7 * K, m), 0, 6.283); g.fill(); g.globalAlpha = 1;
+      }
+      const P = { t: 0 };
+      const tl = gsap.timeline({ paused: true });
+      tl.to(P, { t: 5.6, duration: 5.6, ease: "none", onUpdate: () => draw(P.t) }, 0);
+      tl.set("#m-rings", { opacity: 1 }, 1.3);
+      tl.fromTo("#m-tile", { opacity: 0, scale: 0.55 }, { opacity: 1, scale: 1, duration: 0.3, ease: "expo.out" }, 1.25);
+      tl.fromTo("#m-dot", { opacity: 0, y: -60 }, { opacity: 1, y: 0, duration: 0.35, ease: "bounce.out" }, 1.4);
+      tl.set("#m-glow", { opacity: 1 }, 1.3);
+      tl.to("#m-word", { clipPath: "inset(0 0% 0 0)", duration: 0.45, ease: "expo.out" }, 1.6);
+      tl.set("#m-tag", { opacity: 1 }, 1.85);
+      tl.set("#m-em", { color: "#e1b052" }, 2.05);
+      tl.set("#m-sub", { opacity: 1 }, 2.0);
+      draw(0);
+      window.__timelines["mark"] = tl;
+    })();
+  </script>
+</template>

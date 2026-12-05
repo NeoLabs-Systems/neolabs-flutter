@@ -1,0 +1,82 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #131a13; overflow: hidden; }
+    #o-night { position: absolute; inset: 0; background: #0e1511; opacity: 0; }
+    #o-cv { position: absolute; inset: 0; width: 100%; height: 100%; }
+    #m-light { position: absolute; inset: 0; background: radial-gradient(ellipse 80% 70% at 85% 10%, rgba(225,176,82,0.14), rgba(225,176,82,0) 70%); opacity: 0; }
+    #o-kick { position: absolute; left: 124px; top: 380px; font-family: "Geist Mono"; font-weight: 500; font-size: 32px; letter-spacing: 0.1em;
+      text-transform: uppercase; color: #aeb7a6; opacity: 0; }
+    #o-head { position: absolute; left: 120px; top: 440px; font-family: "Fraunces"; font-weight: 560; font-size: 150px; letter-spacing: -0.02em;
+      line-height: 1.0; color: #e0f0e0; transform-origin: 0% 50%; opacity: 0; }
+  </style>
+  <div id="root" data-composition-id="morning" data-width="1920" data-height="1080">
+    <div id="m-light"></div>
+    <div id="o-night"></div>
+    <canvas id="o-cv" width="1920" height="1080"></canvas>
+    <div id="o-kick">Nothing left for you</div>
+    <div id="o-head">07:00.<br>You slept.</div>
+  </div>
+  <script>
+    (function () {
+      // 06:59:58, 59, then "07:00. You slept." lands; its morning message arrives as one big bubble.
+      // Hand-off: the bubble folds into a cream dot that glides to the centre and becomes the "You" node of the mark's net
+      // (same size, colour and label as the mark's first frame at its 1.6 zoom), while the ground settles back to the night green.
+      const { C, seg, lerp, expoOut, expoIn, inOut, rr } = NL;
+      const g = document.getElementById("o-cv").getContext("2d");
+      const DUR = 3.4, TICK = 0.38, LAND = 0.9, MSG = 1.05, FOLD = 2.75;
+      const BX = 1010, BY = 330, BW = 790, BH = 360;
+      const LINES = ["Morning.", "You’re on the 09:40.", "Nothing to do."];
+      function clock(t) {
+        if (t >= LAND) return;
+        const i = Math.min(1, Math.floor(t / TICK));
+        const k = expoOut(seg(t - i * TICK, 0, 0.12));
+        g.font = '560 150px "Fraunces"'; g.letterSpacing = "-3px"; g.textBaseline = "alphabetic";
+        g.globalAlpha = 0.55 + 0.45 * k; g.fillStyle = C.ink;
+        g.fillText(i === 0 ? "06:59:58" : "06:59:59", 120, 565 - 18 * (1 - k));
+        g.globalAlpha = 1; g.letterSpacing = "0px";
+      }
+      function draw(t) {
+        g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 1920, 1080);
+        clock(t);
+        const arrive = seg(t, MSG, MSG + 0.35), fold = inOut(seg(t, FOLD, FOLD + 0.3)), glide = inOut(seg(t, FOLD + 0.2, DUR));
+        // Bubble centre and dot target.
+        const cx = BX + BW / 2, cy = BY + BH / 2;
+        // The dot: appears as the bubble folds, glides to the centre, grows to the mark's "You" size.
+        if (t >= FOLD + 0.15) {
+          const x = lerp(cx, 960, glide), y = lerp(cy, 540, glide);
+          const r = lerp(18, 25.6, glide);
+          g.fillStyle = "#eee3cc"; g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill();
+          g.globalAlpha = seg(t, FOLD + 0.35, DUR);
+          g.font = '500 48px "Geist"'; g.fillStyle = "rgba(224,240,224,0.85)"; g.textBaseline = "middle"; g.fillText("You", x + 32, y - 3);
+          g.globalAlpha = 1;
+        }
+        // Bubble centre and dot target.
+        if (arrive > 0 && fold < 1) {
+          const bo = x => { const c = 1.7; return Math.max(0, 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2)); };
+          const s = bo(arrive) * (1 - fold);
+          g.save(); g.translate(cx, cy + lerp(60, 0, expoOut(arrive))); g.scale(s, s); g.translate(-cx, -cy);
+          rr(g, BX, BY, BW, BH, 56); g.fillStyle = "#1f2a22"; g.fill();
+          g.beginPath(); g.moveTo(BX + 40, BY + BH - 70); g.lineTo(BX - 30, BY + BH + 20); g.lineTo(BX + 120, BY + BH - 20); g.closePath(); g.fill();
+          if (fold > 0) { g.globalAlpha = fold; g.fillStyle = "#eee3cc"; rr(g, BX, BY, BW, BH, 56 + 120 * fold); g.fill(); g.globalAlpha = 1; }
+          g.globalAlpha = 1 - seg(t, FOLD - 0.05, FOLD + 0.1);
+          g.font = '560 76px "Fraunces"'; g.fillStyle = C.ink2; g.textBaseline = "middle";
+          LINES.forEach((l, i) => g.fillText(l, BX + 64, BY + 82 + i * 98));
+          g.globalAlpha = 1; g.restore();
+        }
+      }
+      const P = { t: 0 };
+      const tl = gsap.timeline({ paused: true });
+      tl.to(P, { t: DUR, duration: DUR, ease: "none", onUpdate: () => draw(P.t) }, 0);
+      tl.set("#o-kick", { opacity: 1 }, 0.3);
+      tl.set("#o-head", { opacity: 1 }, LAND);
+      tl.fromTo("#o-head", { scale: 1.12 }, { scale: 1.0, duration: 1.5, ease: "expo.out" }, LAND);
+      tl.to("#m-light", { opacity: 1, duration: 1.4, ease: "power2.out" }, LAND - 0.1);
+      // Hand-off: words leave, light and the warm ground settle back to the mark's night green.
+      tl.to(["#o-kick", "#o-head"], { opacity: 0, x: -40, duration: 0.35, ease: "power2.in" }, FOLD);
+      tl.to("#m-light", { opacity: 0, duration: 0.5, ease: "power2.inOut" }, FOLD + 0.1);
+      tl.to("#o-night", { opacity: 1, duration: 0.5, ease: "power2.inOut" }, FOLD + 0.1);
+      draw(0);
+      window.__timelines["morning"] = tl;
+    })();
+  </script>
+</template>

@@ -1,0 +1,46 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+    #b-cv { position: absolute; inset: 0; width: 100%; height: 100%; }
+  </style>
+  <div id="root" data-composition-id="ribbon" data-width="1920" data-height="1080">
+    <canvas id="b-cv" width="1920" height="1080" data-layout-allow-overflow></canvas>
+  </div>
+  <script>
+    (function () {
+      // The token stream as a picture: a band of token glyphs that never stops flowing,
+      // across every cut, through the failures and the silence. No readable text.
+      const { C, rng, clamp, seg } = NR;
+      const cv = document.getElementById("b-cv");
+      const g = cv.getContext("2d");
+      const R = rng(99);
+      const GL = [];
+      let x = 0;
+      while (x < 9000) { const w = 8 + Math.floor(R() * 5) * 9; GL.push({ x, w, h: 10 + R() * 10, a: 0.25 + R() * 0.5, gr: R() > 0.86 }); x += w + 7 + (R() > 0.82 ? 18 : 0); }
+      const LOOP = x, Y = 1004, SPEED = 300; // two rows, 16 px apart
+      function draw(t) {
+        g.clearRect(0, 0, 1920, 1080);
+        const fade = clamp(t / 0.4, 0, 1) * (1 - seg(t, 23.3, 23.6));
+        if (fade <= 0) return;
+        g.fillStyle = "rgba(14,21,17,0.86)"; g.fillRect(0, Y - 34, 1920, 74);
+        g.fillStyle = `rgba(224,240,224,${0.12 * fade})`; g.fillRect(120, Y - 34, 1680, 1);
+        for (let row = 0; row < 2; row++) {
+          const off = (t * SPEED * (row ? 0.8 : 1) + row * 1700) % LOOP;
+          GL.forEach(gl => {
+            let gx = 1920 - ((gl.x + off) % LOOP); if (gx < -60 || gx > 1960) return;
+            const edge = clamp(Math.min(gx - 60, 1860 - gx) / 220, 0, 1); // fade at both ends
+            g.globalAlpha = gl.a * edge * fade * (row ? 0.55 : 1);
+            g.fillStyle = gl.gr ? C.green : C.ink;
+            g.fillRect(gx, Y - 12 + row * 22 - gl.h / 2 + 6, gl.w, gl.h * (row ? 0.7 : 1));
+          });
+        }
+        g.globalAlpha = 1;
+      }
+      const P = { t: 0 };
+      const tl = gsap.timeline({ paused: true });
+      tl.to(P, { t: 23.6, duration: 23.6, ease: "none", onUpdate: () => draw(P.t) }, 0);
+      draw(0);
+      window.__timelines["ribbon"] = tl;
+    })();
+  </script>
+</template>

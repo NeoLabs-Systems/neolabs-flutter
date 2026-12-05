@@ -1,0 +1,43 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #0e1511; overflow: hidden; }
+    #p-cv { position: absolute; inset: 0; width: 100%; height: 100%; }
+  </style>
+  <div id="root" data-composition-id="pullout" data-width="1920" data-height="1080">
+    <canvas id="p-cv" width="1920" height="1080"></canvas>
+  </div>
+  <script>
+    (function () {
+      const { C, rng, lerp, seg, expoOut, inOut, ortho, drawGlobe } = EOS;
+      const cv = document.getElementById("p-cv");
+      const g = cv.getContext("2d");
+      const r = rng(55);
+      const watches = [[56.3, 26.4], [32.5, 29.9], [43.4, 12.6], [103.8, 1.3], [121.5, 25], [-5.6, 36], [30, 46], [36.2, 33.5], [12.5, 55.5],
+        [29, 41], [127, 37.5], [-80, 25.8], [44.4, 33.3], [34.8, 31.5], [50.5, 26.2], [-66, 10.5], [114, 22.3], [69.3, 34.5], [35.2, 48.5], [24.9, 60.2]]
+        .map(p => ({ p, d: r() * 0.4 }));
+      const END = { cx: 721.4, cy: 503.6, R: 45 };
+      function draw(t) {
+        g.fillStyle = C.ground; g.fillRect(0, 0, 1920, 1080);
+        const out = expoOut(seg(t, 0, 0.65));
+        const shrink = inOut(seg(t, 0.85, 1.4));
+        const R = lerp(lerp(3600, 430, out), END.R, shrink);
+        const v = { lon0: lerp(56.3, 30, inOut(seg(t, 0, 1.2))), lat0: lerp(26.4, 22, out), R, cx: lerp(960, END.cx, shrink), cy: lerp(540, END.cy, shrink), t: 8 + t,
+          land: 1, air: 1 - shrink, sea: 1 - shrink, rail: 1 - shrink };
+        drawGlobe(g, v);
+        watches.forEach(w => {
+          const k = seg(t, 0.3 + w.d, 0.65 + w.d);
+          if (k <= 0 || shrink > 0.6) return;
+          const [x, y, z] = ortho(w.p[0], w.p[1], v); if (z <= 0.1) return;
+          g.fillStyle = C.gold; g.fillRect(x - 4, y - 4, 8, 8);
+          g.strokeStyle = `rgba(225,176,82,${1 - k})`; g.lineWidth = 2;
+          g.beginPath(); g.arc(x, y, 6 + k * 46, 0, 6.283); g.stroke();
+        });
+      }
+      const P = { t: 0 };
+      const tl = gsap.timeline({ paused: true });
+      tl.to(P, { t: 1.4, duration: 1.4, ease: "none", onUpdate: () => draw(P.t) }, 0);
+      draw(0);
+      window.__timelines["pullout"] = tl;
+    })();
+  </script>
+</template>

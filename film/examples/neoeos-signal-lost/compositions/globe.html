@@ -1,0 +1,61 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #0e1511; overflow: hidden; }
+    #g-cv { position: absolute; inset: 0; width: 100%; height: 100%; }
+    #g-q { position: absolute; left: 120px; top: 50%; transform: translateY(-50%); width: 820px; font-family: "Fraunces"; font-weight: 560;
+      font-size: 112px; line-height: 1.02; letter-spacing: -0.02em; color: #e0f0e0; }
+    #g-q span { opacity: 0; }
+    #g-q em { font-style: italic; font-weight: 420; }
+    #g-tag { position: absolute; left: 124px; top: 300px; font-family: "Geist Mono"; font-weight: 500; font-size: 28px; letter-spacing: 0.1em;
+      color: #828c7c; text-transform: uppercase; opacity: 0; }
+    #g-flash { position: absolute; inset: 0; background: #e0f0e0; opacity: 0; }
+  </style>
+  <div id="root" data-composition-id="globe" data-width="1920" data-height="1080">
+    <canvas id="g-cv" width="1920" height="1080"></canvas>
+    <div id="g-tag">Ask //</div>
+    <div id="g-q"><span id="g-w1">Who</span> <span id="g-w2">went</span> <span id="g-w3">dark</span><br><span id="g-w4">near</span> <span id="g-w5"><em>Hormuz?</em></span></div>
+    <div id="g-flash"></div>
+  </div>
+  <script>
+    (function () {
+      const { C, clamp, lerp, seg, expoOut, expoIn, inOut, ortho, drawGlobe } = EOS;
+      const cv = document.getElementById("g-cv");
+      const g = cv.getContext("2d");
+      const H = [56.3, 26.4];
+      function draw(t) {
+        g.fillStyle = C.ground; g.fillRect(0, 0, 1920, 1080);
+        const rot = inOut(seg(t, 0, 2.4));
+        const dive = expoIn(seg(t, 2.6, 3.3));
+        const R = lerp(500, 5200, dive);
+        const v = {
+          lon0: lerp(-25, H[0], rot), lat0: lerp(12, H[1], rot),
+          R, cx: lerp(1260, 960, inOut(seg(t, 2.4, 3.0))), cy: 540, t: t + 3,
+          converge: seg(t, 0, 0.65),
+          land: 1 - dive * 0.6,
+        };
+        drawGlobe(g, v);
+        // Hormuz lock ring.
+        const lock = seg(t, 1.9, 2.1);
+        if (lock > 0) {
+          const [x, y, z] = ortho(H[0], H[1], v);
+          if (z > 0) {
+            const r = lerp(140, 26, expoOut(lock)) * (1 + dive * 6);
+            g.strokeStyle = C.gold; g.lineWidth = 2.5;
+            g.beginPath(); g.arc(x, y, r, 0, 6.283); g.stroke();
+            g.fillStyle = C.gold; g.fillRect(x - 3, y - 3, 6, 6);
+          }
+        }
+      }
+      const P = { t: 0 };
+      const tl = gsap.timeline({ paused: true });
+      tl.to(P, { t: 3.4, duration: 3.4, ease: "none", onUpdate: () => draw(P.t) }, 0);
+      tl.set("#g-tag", { opacity: 1 }, 0.5);
+      [0.6, 0.76, 0.92, 1.16, 1.32].forEach((at, i) => tl.set("#g-w" + (i + 1), { opacity: 1 }, at));
+      tl.set(["#g-q span", "#g-tag"], { opacity: 0 }, 2.6);
+      tl.set("#g-flash", { opacity: 0.0 }, 0);
+      tl.fromTo("#g-flash", { opacity: 0 }, { opacity: 0.9, duration: 0.12, ease: "power2.in" }, 3.26);
+      draw(0);
+      window.__timelines["globe"] = tl;
+    })();
+  </script>
+</template>

@@ -1,0 +1,62 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #0e1511; overflow: hidden; }
+    #x-cv { position: absolute; inset: 0; width: 100%; height: 100%; }
+    #x-h { position: absolute; left: 120px; top: 420px; padding: 20px 30px 26px 0; background: rgba(14,21,17,0.9); font-family: "Fraunces"; font-weight: 560;
+      font-size: 132px; letter-spacing: -0.02em; line-height: 1; color: #e0f0e0; opacity: 0; }
+    #x-l { position: absolute; left: 124px; top: 360px; font-family: "Geist Mono"; font-weight: 500; font-size: 32px; letter-spacing: 0.1em; color: #7dbf86; opacity: 0; }
+  </style>
+  <div id="root" data-composition-id="cipher" data-width="1920" data-height="1080">
+    <canvas id="x-cv" width="1920" height="1080"></canvas>
+    <div id="x-l">AES-256-GCM</div>
+    <div id="x-h">Encrypted at rest.</div>
+  </div>
+  <script>
+    (function () {
+      const { C, rng, clamp, lerp, seg, expoOut, inOut } = NL;
+      const { tile, rr, hexRow } = FILM;
+      const cv = document.getElementById("x-cv");
+      const g = cv.getContext("2d");
+      const SX = 1500, SY = 540, SW = 400, SH = 800;
+      const COLS = 5, ROWS = 10, TW = 64, TH = 64, GAP = 8;
+      const R = rng(5);
+      const tiles = [];
+      for (let k = 0; k < COLS * ROWS; k++) {
+        const c = k % COLS, r = Math.floor(k / COLS);
+        tiles.push({ x: SX - (COLS * (TW + GAP) - GAP) / 2 + c * (TW + GAP), y: SY - (ROWS * (TH + GAP) - GAP) / 2 + r * (TH + GAP), i: Math.floor(R() * 24), flip: 0.15 + r / ROWS * 0.75 + R() * 0.08 });
+      }
+      function draw(t) {
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.fillStyle = C.ground; g.fillRect(0, 0, 1920, 1080);
+        const z = lerp(1.0, 1.05, inOut(seg(t, 0, 1.8)));
+        g.setTransform(z, 0, 0, z, SX - SX * z, SY - SY * z);
+        const spread = expoOut(seg(t, 0.2, 1.3));
+        g.font = '500 26px "Geist Mono"'; g.textBaseline = "middle";
+        for (let row = 0; row < 25; row++) {
+          const y = 30 + row * 42, left = SX - SW / 2 - spread * 1600;
+          g.save(); g.beginPath(); g.rect(left, y - 21, SX - SW / 2 - 24 - left, 42); g.clip();
+          g.fillStyle = row % 6 === 2 ? "rgba(125,191,134,0.32)" : "rgba(174,183,166,0.14)";
+          g.fillText(hexRow(row * 97 + 3, 120), -300 + (t * (60 + (row % 4) * 30)) % 300, y);
+          g.restore();
+        }
+        g.fillStyle = "#141c17"; rr(g, SX - SW / 2, SY - SH / 2, SW, SH, 22); g.fill();
+        g.strokeStyle = C.green; g.lineWidth = 4; g.stroke();
+        tiles.forEach(o => {
+          if (t < o.flip) { tile(g, o.x, o.y, TW, TH, o.i, t, 0, false); return; }
+          g.fillStyle = "#1b241e"; rr(g, o.x, o.y, TW, TH, 6); g.fill();
+          g.fillStyle = "rgba(125,191,134,0.8)"; g.font = '500 17px "Geist Mono"';
+          g.fillText(hexRow(o.i * 7 + o.x, 4).trim(), o.x + 7, o.y + 22); g.fillText(hexRow(o.i * 11 + o.y, 4).trim(), o.x + 7, o.y + 44);
+          const k = clamp((t - o.flip) / 0.12, 0, 1); if (k < 1) { g.fillStyle = `rgba(224,240,224,${0.8 * (1 - k)})`; rr(g, o.x, o.y, TW, TH, 6); g.fill(); }
+        });
+        g.setTransform(1, 0, 0, 1, 0, 0);
+      }
+      const P = { t: 0 };
+      const tl = gsap.timeline({ paused: true });
+      tl.to(P, { t: 1.8, duration: 1.8, ease: "none", onUpdate: () => draw(P.t) }, 0);
+      tl.set("#x-h", { opacity: 1 }, 0.2);
+      tl.set("#x-l", { opacity: 1 }, 0.3);
+      draw(0);
+      window.__timelines["cipher"] = tl;
+    })();
+  </script>
+</template>

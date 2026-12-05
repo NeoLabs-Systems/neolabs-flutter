@@ -1,0 +1,109 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #0e1511; overflow: hidden; }
+    #a-cv { position: absolute; inset: 0; width: 100%; height: 100%; }
+    #a-flash { position: absolute; inset: 0; background: #e0f0e0; opacity: 0; }
+  </style>
+  <div id="root" data-composition-id="reach" data-width="1920" data-height="1080">
+    <canvas id="a-cv" width="1920" height="1080"></canvas>
+    <div id="a-flash"></div>
+  </div>
+  <script>
+    (function () {
+      // Four cuts, one beat each, each one big thing arriving. Behind: the trigger grid flashing as texture.
+      // The label is drawn here so its clock can run: WATCHING // 03:06:57, 58, 59 (03:07:00 lands on the mail).
+      const { C, rng, clamp, lerp, seg, expoOut, rr } = NL;
+      const cv = document.getElementById("a-cv");
+      const g = cv.getContext("2d");
+      const flash = document.getElementById("a-flash");
+      const CUT = 60 / 84, START = 6.0, MAIL = 8.86;
+      const backOut = x => { x = clamp(x, 0, 1); const c = 1.7; return Math.max(0, 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2)); };
+      function txt(s, x, y, font, col, align) { g.font = font; g.fillStyle = col; g.textBaseline = "middle"; g.textAlign = align || "left"; g.fillText(s, x, y); g.textAlign = "left"; }
+      function card(x, y, w, h) { rr(g, x, y, w, h, 28); g.fillStyle = C.panel; g.fill(); g.strokeStyle = C.line; g.lineWidth = 2; g.stroke(); }
+      function grid(t) {
+        const r = rng(Math.floor(t * 10) + 3);
+        for (let i = 0; i < 6; i++) for (let j = 0; j < 9; j++) {
+          const x = -40 + j * 226, y = 40 + i * 172;
+          const hot = r() < 0.07;
+          rr(g, x, y, 206, 152, 16); g.fillStyle = hot ? "rgba(125,191,134,0.16)" : "rgba(224,240,224,0.03)"; g.fill();
+          g.fillStyle = hot ? "rgba(125,191,134,0.8)" : "rgba(125,191,134,0.18)"; g.beginPath(); g.arc(x + 26, y + 28, 6, 0, 6.283); g.fill();
+        }
+        const vg = g.createRadialGradient(960, 540, 200, 960, 540, 1000);
+        vg.addColorStop(0, "rgba(14,21,17,0.9)"); vg.addColorStop(1, "rgba(14,21,17,0.55)");
+        g.fillStyle = vg; g.fillRect(0, 0, 1920, 1080);
+      }
+      function mail(lt) {
+        const k = expoOut(seg(lt, 0, 0.28));
+        g.save(); g.translate(lerp(900, 0, k), 0);
+        card(310, 300, 1300, 480);
+        g.strokeStyle = C.ink2; g.lineWidth = 6; g.lineJoin = "round";
+        rr(g, 400, 420, 220, 160, 16); g.stroke();
+        g.beginPath(); g.moveTo(404, 428); g.lineTo(510, 510); g.lineTo(616, 428); g.stroke();
+        const d = backOut(seg(lt, 0.25, 0.45));
+        g.fillStyle = C.green; g.beginPath(); g.arc(612, 424, 20 * d, 0, 6.283); g.fill();
+        txt("Mara · 23:41", 700, 445, '500 40px "Geist Mono"', C.soft);
+        txt("Dinner on Friday?", 700, 545, '560 96px "Fraunces"', C.ink2);
+        g.restore();
+      }
+      function calendar(lt) {
+        card(360, 250, 1200, 580);
+        const k = expoOut(seg(lt, 0, 0.3));
+        g.save(); g.beginPath(); rr(g, 360, 250, 1200, 580, 28); g.clip();
+        g.translate(0, lerp(-520, 0, k));
+        g.fillStyle = "rgba(125,191,134,0.14)"; g.fillRect(360, 250, 1200, 580);
+        g.fillStyle = C.green; g.fillRect(360, 250, 22, 580);
+        txt("TOMORROW", 460, 360, '500 40px "Geist Mono"', C.soft);
+        txt("07:15", 450, 520, '560 220px "Fraunces"', C.ink2);
+        txt("Flight to Lisbon", 460, 720, '500 64px "Geist"', C.ink);
+        g.restore();
+      }
+      function chat(lt) {
+        const s = backOut(seg(lt, 0, 0.3));
+        txt("WHATSAPP", 420, 350, '500 40px "Geist Mono"', C.soft);
+        g.save(); g.translate(420, 700); g.scale(s, s); g.translate(-420, -700);
+        rr(g, 420, 400, 1080, 300, 60); g.fillStyle = "#1d2620"; g.fill();
+        g.beginPath(); g.moveTo(420, 640); g.lineTo(380, 720); g.lineTo(500, 690); g.closePath(); g.fill();
+        txt("Landing at 10?", 500, 550, '560 120px "Fraunces"', C.ink2);
+        g.restore();
+      }
+      function home(lt) {
+        const on = 1 - seg(lt, 0.15, 0.45);
+        const cx = 700, cy = 520;
+        if (on > 0) {
+          const gr = g.createRadialGradient(cx, cy - 40, 20, cx, cy + 60, 520);
+          gr.addColorStop(0, `rgba(236,239,229,${0.22 * on})`); gr.addColorStop(1, "rgba(236,239,229,0)");
+          g.fillStyle = gr; g.beginPath(); g.moveTo(cx - 86, cy - 44); g.lineTo(cx + 86, cy - 44); g.lineTo(cx + 420, cy + 420); g.lineTo(cx - 420, cy + 420); g.closePath(); g.fill();
+        }
+        g.strokeStyle = on > 0.5 ? C.ink2 : C.soft; g.lineWidth = 8; g.lineCap = "round";
+        g.beginPath(); g.moveTo(cx - 90, cy - 40); g.lineTo(cx - 50, cy - 160); g.lineTo(cx + 50, cy - 160); g.lineTo(cx + 90, cy - 40); g.closePath(); g.stroke();
+        g.beginPath(); g.moveTo(cx, cy - 40); g.lineTo(cx, cy + 160); g.moveTo(cx - 80, cy + 160); g.lineTo(cx + 80, cy + 160); g.stroke();
+        g.fillStyle = `rgba(236,239,229,${0.85 * on})`; g.beginPath(); g.moveTo(cx - 86, cy - 44); g.lineTo(cx - 50, cy - 156); g.lineTo(cx + 50, cy - 156); g.lineTo(cx + 86, cy - 44); g.closePath(); g.fill();
+        txt("HOME ASSISTANT", 880, 420, '500 40px "Geist Mono"', C.soft);
+        txt("Lights off.", 870, 540, '560 140px "Fraunces"', C.ink2);
+      }
+      const DRAW = [mail, calendar, chat, home];
+      function draw(t) {
+        const i = Math.min(3, Math.floor(t / CUT));
+        const lt = t - i * CUT;
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.fillStyle = C.ground; g.fillRect(0, 0, 1920, 1080);
+        grid(t);
+        const s = lerp(1.08, 1.0, expoOut(clamp(lt / CUT, 0, 1)));
+        g.setTransform(s, 0, 0, s, 960 * (1 - s), 540 * (1 - s));
+        DRAW[i](lt);
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        const sec = 7 * 60 + Math.floor(START + t - MAIL);
+        const clock = "03:" + String(Math.floor(sec / 60)).padStart(2, "0") + ":" + String(((sec % 60) + 60) % 60).padStart(2, "0");
+        g.font = '500 32px "Geist Mono"'; g.textBaseline = "middle"; g.letterSpacing = "3.2px"; g.fillStyle = C.soft;
+        g.fillText("WATCHING // ", 124, 136);
+        const w = g.measureText("WATCHING // ").width; g.fillStyle = C.ink2; g.fillText(clock, 124 + w, 136); g.letterSpacing = "0px";
+        flash.style.opacity = lt < 2 / 30 && i > 0 ? 0.35 : 0;
+      }
+      const P = { t: 0 };
+      const tl = gsap.timeline({ paused: true });
+      tl.to(P, { t: 2.86, duration: 2.86, ease: "none", onUpdate: () => draw(P.t) }, 0);
+      draw(0);
+      window.__timelines["reach"] = tl;
+    })();
+  </script>
+</template>

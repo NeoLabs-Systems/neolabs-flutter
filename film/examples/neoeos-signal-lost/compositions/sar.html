@@ -1,0 +1,74 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #0e1511; overflow: hidden; }
+    #r-cv { position: absolute; inset: 0; width: 100%; height: 100%; }
+    #r-label { position: absolute; left: 120px; top: 120px; font-family: "Geist Mono"; font-weight: 500; font-size: 30px; letter-spacing: 0.1em;
+      text-transform: uppercase; color: #e0f0e0; opacity: 0; }
+    #r-label span { color: #828c7c; }
+    #r-hulls { position: absolute; left: 120px; bottom: 120px; font-family: "Fraunces"; font-weight: 560; font-size: 120px; letter-spacing: -0.02em;
+      color: #e0f0e0; line-height: 1; opacity: 0; }
+    #r-hulls em { font-style: italic; font-weight: 420; color: #e1b052; }
+  </style>
+  <div id="root" data-composition-id="sar" data-width="1920" data-height="1080">
+    <canvas id="r-cv" width="1920" height="1080"></canvas>
+    <div id="r-label"><span>Sentinel-1 SAR //</span> 03:40 UTC</div>
+    <div id="r-hulls">Two hulls. <em>Alongside.</em></div>
+  </div>
+  <script>
+    (function () {
+      const { rng, clamp, lerp, seg, expoOut, inOut } = EOS;
+      const cv = document.getElementById("r-cv");
+      const g = cv.getContext("2d");
+      // Bake speckle once.
+      const off = document.createElement("canvas"); off.width = 960; off.height = 540;
+      const o = off.getContext("2d");
+      const img = o.createImageData(960, 540);
+      const r = rng(33);
+      const hull = (x, y, cx, cy, ang, L, W) => {
+        const dx = x - cx, dy = y - cy;
+        const u = dx * Math.cos(ang) + dy * Math.sin(ang), v = -dx * Math.sin(ang) + dy * Math.cos(ang);
+        return Math.exp(-Math.pow(u / L, 6) - Math.pow(v / W, 2));
+      };
+      for (let y = 0; y < 540; y++) for (let x = 0; x < 960; x++) {
+        let b = -Math.log(1 - r() * 0.999) * 26; // exponential speckle
+        b *= 0.55 + 0.25 * Math.sin(x / 90 + y / 140);
+        const h1 = hull(x, y, 470, 262, -0.42, 64, 9), h2 = hull(x, y, 497, 291, -0.42, 50, 8);
+        const wake = Math.exp(-Math.pow(((x - 470) * Math.sin(0.42) + (y - 262) * Math.cos(0.42)) / 3, 2)) * (x > 520 ? 0.5 : 0) * Math.exp(-(x - 520) / 240);
+        b += (h1 + h2) * (180 + r() * 120) + wake * 60;
+        if (x > 610 && x < 960 && y < 120 + Math.sin(x / 60) * 20) b *= 2.6; // coastline clutter
+        const v = clamp(b, 0, 255);
+        const i = (y * 960 + x) * 4;
+        img.data[i] = v * 0.92; img.data[i + 1] = v; img.data[i + 2] = v * 0.9; img.data[i + 3] = 255;
+      }
+      o.putImageData(img, 0, 0);
+      function draw(t) {
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.fillStyle = "#0e1511"; g.fillRect(0, 0, 1920, 1080);
+        const z = lerp(1.0, 1.18, inOut(seg(t, 0, 2.2)));
+        const cx = 960 + 30, cy = 540 + 40;
+        g.setTransform(z * 2, 0, 0, z * 2, cx - 480 * z * 2, cy - 270 * z * 2);
+        const scan = expoOut(seg(t, 0, 0.65)) * 540;
+        g.imageSmoothingEnabled = false;
+        g.drawImage(off, 0, 0, 960, scan, 0, 0, 960, scan);
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        const sy = cy + (scan - 270) * z * 2;
+        if (scan < 539) { g.fillStyle = "#e0f0e0"; g.fillRect(0, sy - 2, 1920, 3); }
+        // Hull box.
+        const bx = seg(t, 0.7, 0.95);
+        if (bx > 0) {
+          const hx = cx + (483 - 480) * z * 2, hy = cy + (276 - 270) * z * 2;
+          const s = lerp(420, 190, expoOut(bx)) * z;
+          g.strokeStyle = "#e1b052"; g.lineWidth = 3;
+          g.strokeRect(hx - s, hy - s * 0.62, s * 2, s * 1.24);
+        }
+      }
+      const P = { t: 0 };
+      const tl = gsap.timeline({ paused: true });
+      tl.to(P, { t: 2.2, duration: 2.2, ease: "none", onUpdate: () => draw(P.t) }, 0);
+      tl.set("#r-label", { opacity: 1 }, 0.1);
+      tl.set("#r-hulls", { opacity: 1 }, 0.9);
+      draw(0);
+      window.__timelines["sar"] = tl;
+    })();
+  </script>
+</template>

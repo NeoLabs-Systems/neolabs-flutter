@@ -1,0 +1,65 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #0e1511; overflow: hidden; }
+    #v-glow { position: absolute; inset: 0; background: radial-gradient(ellipse 60% 50% at 70% 20%, rgba(225,176,82,0.08), rgba(225,176,82,0) 70%); }
+    #v-cv, #v-fl { position: absolute; inset: 0; width: 100%; height: 100%; }
+    #v-panel { position: absolute; left: 250px; top: 220px; width: 1420px; height: 640px; background: #141c17; border: 1px solid rgba(224,240,224,0.12);
+      border-radius: 22px; overflow: hidden; }
+    #v-k { position: absolute; left: 80px; top: 56px; font-family: "Geist Mono"; font-weight: 500; font-size: 30px; letter-spacing: 0.1em; text-transform: uppercase; color: #828c7c; }
+    .v-row { position: absolute; left: 80px; right: 80px; height: 160px; display: flex; align-items: center; border-top: 1px solid rgba(224,240,224,0.10); opacity: 0; }
+    .v-lab { flex: 0 0 470px; font-family: "Geist"; font-weight: 500; font-size: 48px; color: #828c7c; }
+    .v-val { flex: 1; font-family: "Geist"; font-weight: 500; font-size: 64px; color: #e0f0e0; white-space: nowrap; }
+    .v-val.gd { color: #e1b052; }
+    .v-val.gr { color: #7dbf86; font-family: "Geist Mono"; font-size: 80px; }
+    #v-r1 { top: 130px; } #v-r2 { top: 290px; } #v-r3 { top: 450px; }
+    #v-flash { position: absolute; inset: 0; background: #e0f0e0; opacity: 0; }
+  </style>
+  <div id="root" data-composition-id="verdict" data-width="1920" data-height="1080">
+    <div id="v-glow"></div>
+    <canvas id="v-cv" width="1920" height="1080"></canvas>
+    <div id="v-panel">
+      <div id="v-k">Activity // auto</div>
+      <div class="v-row" id="v-r1"><div class="v-lab">Routed to</div><div class="v-val">gemini-2.5-flash</div></div>
+      <div class="v-row" id="v-r2"><div class="v-lab">Fallbacks</div><div class="v-val gd"><span id="v-fb">2</span>, silent</div></div>
+      <div class="v-row" id="v-r3"><div class="v-lab">Cost to you</div><div class="v-val gr">$0.00</div></div>
+    </div>
+    <canvas id="v-fl" width="1920" height="1080"></canvas>
+    <div id="v-flash"></div>
+  </div>
+  <script>
+    (function () {
+      const { lerp, seg, inOut } = NR;
+      const { C, rng, packets, flock } = NR;
+      const fl = document.getElementById("v-fl").getContext("2d"), glow = document.getElementById("v-glow");
+      const panel = document.getElementById("v-panel"), fb = document.getElementById("v-fb");
+      const cv = document.getElementById("v-cv"), g = cv.getContext("2d");
+      const R = rng(8);
+      const src = Array.from({ length: 40 }, () => { const a = R() * 6.283; return [960 + Math.cos(a) * 1200, 540 + Math.sin(a) * 800, 260 + R() * 300, 100 + R() * 120]; });
+      function draw(t) {
+        g.clearRect(0, 0, 1920, 1080);
+        // From 3.1 s the rows break into particles that spiral toward the logo (continued in the mark scene).
+        const out = 1 - seg(t, 3.1, 3.5);
+        g.globalAlpha = out;
+        src.forEach(([x, y, sp, gap], i) => packets(x, y, 960, 540, t + i * 0.2, sp, gap, (px, py) => { g.fillStyle = i % 5 ? "rgba(224,240,224,0.18)" : "rgba(125,191,134,0.35)"; g.fillRect(px - 2, py - 2, 4, 4); }));
+        g.globalAlpha = 1;
+        glow.style.opacity = out;
+        fl.clearRect(0, 0, 1920, 1080); flock(fl, t - 3.1);
+        panel.style.transform = `scale(${lerp(1, 1.04, inOut(seg(t, 0.4, 4.0)))})`;
+      }
+      const P = { t: 0 };
+      const tl = gsap.timeline({ paused: true });
+      tl.to(P, { t: 4.0, duration: 4.0, ease: "none", onUpdate: () => draw(P.t) }, 0);
+      tl.set("#v-r1", { opacity: 1 }, 0.4);
+      tl.set("#v-r2", { opacity: 1 }, 0.85);
+      tl.set("#v-r3", { opacity: 1 }, 1.3);
+      tl.set("#v-flash", { opacity: 0 }, 0);
+      tl.to("#v-flash", { opacity: 0.4, duration: 0.033 }, 0.0);
+      tl.to("#v-flash", { opacity: 0, duration: 0.033 }, 0.033);
+      tl.to(["#v-r1", "#v-r2", "#v-r3"], { opacity: 0, duration: 0.22, ease: "power1.in" }, 3.12);
+      tl.to("#v-k", { opacity: 0, duration: 0.2 }, 3.1);
+      tl.to("#v-panel", { backgroundColor: "rgba(20,28,23,0)", borderColor: "rgba(224,240,224,0)", duration: 0.4 }, 3.1);
+      draw(0);
+      window.__timelines["verdict"] = tl;
+    })();
+  </script>
+</template>

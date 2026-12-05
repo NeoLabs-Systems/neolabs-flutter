@@ -1,0 +1,83 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #0e1511; overflow: hidden; }
+    #a-cv { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .a-card { position: absolute; left: 0; right: 0; top: 330px; text-align: center; opacity: 0; }
+    .a-card .n { display: block; font-family: "Geist Mono"; font-weight: 500; font-size: 260px; line-height: 1; letter-spacing: -0.03em; color: #ecefe5; }
+    .a-card .w { display: block; font-family: "Fraunces"; font-weight: 560; font-size: 96px; line-height: 1.1; letter-spacing: -0.01em; color: #aeb7a6; margin-top: 20px; }
+    #a-c3 .n { color: #7dbf86; }
+    #a-flash { position: absolute; inset: 0; background: #e0f0e0; opacity: 0; }
+  </style>
+  <div id="root" data-composition-id="reach" data-width="1920" data-height="1080">
+    <canvas id="a-cv" width="1920" height="1080"></canvas>
+    <div class="a-card" id="a-c0"><span class="n" id="a-n0">38</span><span class="w">providers</span></div>
+    <div class="a-card" id="a-c1"><span class="n" id="a-n1">2,417</span><span class="w">models</span></div>
+    <div class="a-card" id="a-c2"><span class="n" id="a-n2">212 ms</span><span class="w">latency</span></div>
+    <div class="a-card" id="a-c3"><span class="n" id="a-n3">$0.00</span><span class="w">free tier</span></div>
+    <div id="a-flash"></div>
+  </div>
+  <script>
+    (function () {
+      // Four cuts, one big thing each. A cut every two beats at 120 bpm.
+      const { C, rng, clamp, lerp, seg, expoOut, fmt } = NR;
+      const cv = document.getElementById("a-cv");
+      const g = cv.getContext("2d");
+      const cards = [0, 1, 2, 3].map(i => document.getElementById("a-c" + i));
+      const nums = [document.getElementById("a-n0"), document.getElementById("a-n1"), document.getElementById("a-n2")];
+      const TARGET = [38, 2417, 212];
+      const CUT = 1.0;
+      const NAMES = ["Groq", "Gemini", "Mistral", "Cerebras", "OpenRouter", "NVIDIA NIM", "DeepSeek", "Cohere", "Together", "Fireworks", "xAI", "Ollama"];
+      function bg(i, lt) {
+        if (i === 0) { // provider names, huge and faint, sliding past, with a key-check scan line
+          g.font = '500 150px "Geist"'; g.fillStyle = "rgba(224,240,224,0.07)";
+          for (let r = 0; r < 5; r++) {
+            const row = NAMES.slice(r * 2).concat(NAMES).join("   ");
+            g.fillText(row, -400 + (r % 2 ? -1 : 1) * lt * 520 - r * 300, 170 + r * 210);
+          }
+          const sy = lerp(-20, 1100, lt / CUT); g.fillStyle = "rgba(125,191,134,0.35)"; g.fillRect(0, sy, 1920, 3);
+          g.fillStyle = "rgba(125,191,134,0.05)"; g.fillRect(0, 0, 1920, sy);
+        } else if (i === 1) { // the catalog filling in, tile by tile
+          const R = rng(11);
+          for (let y = 0; y < 16; y++) for (let x = 0; x < 26; x++) {
+            const at = R() * 0.75, iq = R(); const k = clamp((lt - at) / 0.1, 0, 1);
+            const px = 20 + x * 73, py = 40 + y * 64;
+            g.strokeStyle = `rgba(224,240,224,${0.04 + 0.08 * k})`; g.lineWidth = 1.5; g.strokeRect(px, py, 60, 44);
+            if (k > 0) { g.fillStyle = iq > 0.85 ? `rgba(125,191,134,${0.55 * k})` : `rgba(224,240,224,${0.16 * k})`; g.fillRect(px + 6, py + 30, 48 * iq * k, 6); }
+          }
+        } else if (i === 2) { // live latency traces, one per provider
+          for (let b = 0; b < 10; b++) {
+            const yc = 80 + b * 100, sp = 0.7 + (b % 4) * 0.25;
+            g.strokeStyle = b === 7 ? "rgba(125,191,134,0.55)" : "rgba(224,240,224,0.12)"; g.lineWidth = b === 7 ? 4 : 2; g.beginPath();
+            for (let x = 0; x <= 1920; x += 8) { const u = (x + lt * 1500 * sp) / 50; const y = yc + Math.sin(u + b) * 10 + Math.sin(u * 0.33 + b * 2) * 16 + (Math.sin(u * 5.3 + b) > 0.97 ? -40 : 0); x ? g.lineTo(x, y) : g.moveTo(x, y); }
+            g.stroke();
+          }
+        } else { // free-tier quota bars draining, a few resetting to full
+          for (let k = 0; k < 40; k++) {
+            const r = rng(k * 3 + 9), x = 30 + k * 47, top = 80, full = 920;
+            const lvl = clamp(r() * 0.85 + 0.15 - lt * (0.25 + r() * 0.6), 0.05, 1);
+            const reset = r() > 0.78 && lt > 0.3;
+            const v = reset ? lerp(lvl, 1, expoOut(seg(lt, 0.3, 0.5))) : lvl;
+            g.fillStyle = "rgba(224,240,224,0.04)"; g.fillRect(x, top, 30, full);
+            g.fillStyle = reset ? "rgba(125,191,134,0.45)" : `rgba(224,240,224,${0.08 + 0.12 * v})`;
+            g.fillRect(x, top + full * (1 - v), 30, full * v);
+          }
+        }
+      }
+      function draw(t) {
+        const i = Math.min(3, Math.floor(t / CUT)), lt = t - i * CUT;
+        const s = lerp(1.1, 1.0, expoOut(clamp(lt / CUT, 0, 1))) * lerp(1, 0.97, lt / CUT);
+        g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = C.ground; g.fillRect(0, 0, 1920, 1080);
+        g.setTransform(s, 0, 0, s, 960 * (1 - s), 540 * (1 - s)); bg(i, lt); g.setTransform(1, 0, 0, 1, 0, 0);
+        cards.forEach((c, j) => { c.style.opacity = j === i ? 1 : 0; c.style.transform = j === i ? `scale(${s})` : "none"; });
+        if (i < 3) { const v = TARGET[i] * expoOut(clamp(lt / 0.6, 0, 1)); nums[i].textContent = fmt(v) + (i === 2 ? " ms" : ""); }
+        if (i === 3) { const r = rng(Math.floor(lt * 30) + 50); document.getElementById("a-n3").textContent = lt < 0.45 ? "$0." + Math.floor(r() * 90 + 10) : "$0.00"; }
+        document.getElementById("a-flash").style.opacity = lt < 2 / 30 && i > 0 ? 0.35 : 0;
+      }
+      const P = { t: 0 };
+      const tl = gsap.timeline({ paused: true });
+      tl.to(P, { t: 4.0, duration: 4.0, ease: "none", onUpdate: () => draw(P.t) }, 0);
+      draw(0);
+      window.__timelines["reach"] = tl;
+    })();
+  </script>
+</template>

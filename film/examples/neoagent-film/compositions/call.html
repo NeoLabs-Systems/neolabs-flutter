@@ -1,0 +1,82 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #0e1511; overflow: hidden; }
+    #c-cv { position: absolute; inset: 0; width: 100%; height: 100%; }
+    #c-kick { position: absolute; left: 124px; top: 380px; font-family: "Geist Mono"; font-weight: 500; font-size: 32px; letter-spacing: 0.1em;
+      text-transform: uppercase; color: #aeb7a6; opacity: 0; }
+    #c-head { position: absolute; left: 120px; top: 440px; font-family: "Fraunces"; font-weight: 560; font-size: 132px; letter-spacing: -0.02em;
+      line-height: 1.0; color: #e0f0e0; opacity: 0; }
+    #c-head em { font-style: italic; font-weight: 420; color: #e1b052; }
+    #c-flash { position: absolute; inset: 0; background: #e0f0e0; opacity: 0; }
+  </style>
+  <div id="root" data-composition-id="call" data-width="1920" data-height="1080">
+    <canvas id="c-cv" width="1920" height="1080"></canvas>
+    <div id="c-kick">Incoming NeoAgent call</div>
+    <div id="c-head">It asks<br><em>first.</em></div>
+    <div id="c-flash"></div>
+  </div>
+  <script>
+    (function () {
+      // One big approval card, one gold button. It rings twice (card shakes, gold rings spread), then a thumb taps "Allow once".
+      const { C, lerp, seg, expoOut, inOut, rr } = NL;
+      const cv = document.getElementById("c-cv");
+      const g = cv.getContext("2d");
+      const DUR = 2.7, RINGS = [0.3, 1.05], PRESS = 2.15;
+      const X = 1000, Y = 190, W = 800, H = 700;
+      function txt(s, x, y, font, col) { g.font = font; g.fillStyle = col; g.textBaseline = "middle"; g.fillText(s, x, y); }
+      function draw(t) {
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.fillStyle = C.ground; g.fillRect(0, 0, 1920, 1080);
+        // Slow push and tilt toward the card.
+        const z = lerp(1.0, 1.06, inOut(seg(t, 0, DUR))), rot = lerp(0.012, -0.008, inOut(seg(t, 0, DUR)));
+        g.translate(X + W / 2, Y + H / 2); g.rotate(rot); g.scale(z, z); g.translate(-(X + W / 2), -(Y + H / 2) + lerp(14, -10, seg(t, 0, DUR)));
+        RINGS.forEach(r0 => {
+          for (let k = 0; k < 3; k++) {
+            const p = seg(t, r0 + k * 0.09, r0 + k * 0.09 + 0.7); if (p <= 0 || p >= 1) continue;
+            g.strokeStyle = `rgba(225,176,82,${0.5 * (1 - p)})`; g.lineWidth = 4;
+            rr(g, X - p * 110, Y - p * 110, W + p * 220, H + p * 220, 40 + p * 60); g.stroke();
+          }
+        });
+        const shake = RINGS.some(r0 => t > r0 && t < r0 + 0.32) ? Math.sin(t * 150) * 6 : 0;
+        const s = lerp(0.88, 1, expoOut(seg(t, 0, 0.3)));
+        g.save(); g.translate(X + W / 2 + shake, Y + H / 2); g.scale(s, s); g.rotate(shake * 0.002); g.translate(-(X + W / 2), -(Y + H / 2));
+        g.globalAlpha = Math.min(1, seg(t, 0, 0.15) * 1.2);
+        rr(g, X, Y, W, H, 40); g.fillStyle = C.panel; g.fill(); g.strokeStyle = "rgba(225,176,82,0.75)"; g.lineWidth = 3; g.stroke();
+        txt("Approval required", X + 70, Y + 110, '700 54px "Geist"', C.ink2);
+        txt("€212.40", X + 64, Y + 300, '560 190px "Fraunces"', C.ink2);
+        const pr = seg(t, PRESS, PRESS + 0.08), rel = seg(t, PRESS + 0.1, PRESS + 0.22);
+        const breathe = t < PRESS ? 1 + 0.015 * Math.sin(t * 7) : 1;
+        const bs = (1 - 0.06 * pr + 0.06 * rel) * breathe;
+        const bx = X + 70, by = Y + 480, bw = W - 140, bh = 130;
+        g.save(); g.translate(bx + bw / 2, by + bh / 2); g.scale(bs, bs); g.translate(-(bx + bw / 2), -(by + bh / 2));
+        rr(g, bx, by, bw, bh, 24); g.fillStyle = t >= PRESS ? "#f0c467" : C.gold; g.fill();
+        g.font = '600 58px "Geist"'; const tw = g.measureText("Allow once").width;
+        txt("Allow once", bx + bw / 2 - tw / 2, by + bh / 2, '600 58px "Geist"', "#1a1408");
+        g.restore();
+        // Thumb tap: a soft disc that lands, then a ripple from the touch point.
+        const tx = bx + bw / 2 + 120, ty = by + bh / 2 + 6;
+        const near = seg(t, PRESS - 0.35, PRESS), lift = seg(t, PRESS + 0.12, PRESS + 0.4);
+        if (near > 0 && lift < 1) {
+          const a = near * (1 - lift);
+          g.fillStyle = `rgba(236,239,229,${0.28 * a})`; g.beginPath(); g.arc(tx, ty + 60 * (1 - near), lerp(70, 44, near), 0, 6.283); g.fill();
+        }
+        if (t >= PRESS) {
+          const p = seg(t, PRESS, PRESS + 0.45);
+          g.strokeStyle = `rgba(225,176,82,${1 - p})`; g.lineWidth = 4;
+          rr(g, bx - p * 50, by - p * 50, bw + p * 100, bh + p * 100, 24 + p * 24); g.stroke();
+          g.strokeStyle = `rgba(26,20,8,${0.6 * (1 - p)})`; g.lineWidth = 3; g.beginPath(); g.arc(tx, ty, 20 + 70 * expoOut(p), 0, 6.283); g.stroke();
+        }
+        g.restore(); g.globalAlpha = 1;
+      }
+      const P = { t: 0 };
+      const tl = gsap.timeline({ paused: true });
+      tl.to(P, { t: DUR, duration: DUR, ease: "none", onUpdate: () => draw(P.t) }, 0);
+      tl.set("#c-kick", { opacity: 1 }, 0.2);
+      tl.set("#c-head", { opacity: 1 }, 0.35);
+      tl.set("#c-flash", { opacity: 0 }, 0);
+      tl.to("#c-flash", { opacity: 0.85, duration: 0.05 }, 2.62);
+      draw(0);
+      window.__timelines["call"] = tl;
+    })();
+  </script>
+</template>

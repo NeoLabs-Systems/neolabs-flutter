@@ -1,0 +1,115 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #0e1511; overflow: hidden; }
+    #e-cv { position: absolute; inset: 0; width: 100%; height: 100%; }
+    #e-glow { position: absolute; inset: 0; background: radial-gradient(ellipse 50% 50% at 50% 55%, rgba(225,176,82,0.10), rgba(225,176,82,0) 70%); }
+    .e-h { position: absolute; font-family: "Fraunces"; font-weight: 560; font-size: 132px; letter-spacing: -0.02em; line-height: 1.0; color: #e0f0e0; opacity: 0; }
+    #e-h1 { left: 1130px; top: 440px; }
+    #e-h2 { left: 120px; top: 120px; }
+    #e-l { position: absolute; left: 1134px; top: 370px; font-family: "Geist Mono"; font-weight: 500; font-size: 32px; letter-spacing: 0.1em; text-transform: uppercase; color: #e1b052; opacity: 0; }
+    .e-row { position: absolute; left: 260px; width: 1400px; height: 150px; border-radius: 18px; background: #171f1a; border: 1px solid rgba(224,240,224,0.14);
+      display: flex; align-items: center; padding: 0 44px; font-family: "Geist"; font-weight: 500; font-size: 54px; color: #e0f0e0; opacity: 0; white-space: nowrap; }
+    .e-ic { width: 72px; height: 92px; border-radius: 8px; background: #1d2620; border: 2px solid rgba(224,240,224,0.3); margin-right: 36px; flex: none; position: relative; }
+    .e-ic::after { content: ""; position: absolute; left: 14px; right: 14px; top: 18px; height: 50px;
+      background: repeating-linear-gradient(180deg, rgba(174,183,166,0.45) 0 5px, transparent 5px 12px); }
+    #e-r1 { top: 420px; color: #aeb7a6; }
+    #e-r2 { top: 600px; border-color: rgba(125,191,134,0.6); }
+    #e-r2 .e-ic { border-color: #7dbf86; }
+    .e-badge { margin-left: auto; font-size: 40px; color: #0e1511; background: #7dbf86; padding: 10px 26px; border-radius: 12px; }
+    #e-flash { position: absolute; inset: 0; background: #e0f0e0; opacity: 0; }
+  </style>
+  <div id="root" data-composition-id="seal" data-width="1920" data-height="1080">
+    <canvas id="e-cv" width="1920" height="1080"></canvas>
+    <div id="e-glow"></div>
+    <div id="e-l">Audit trail intact</div>
+    <div class="e-h" id="e-h1">Sealed.</div>
+    <div class="e-h" id="e-h2">Next to the original.</div>
+    <div class="e-row" id="e-r1"><div class="e-ic"></div>Purchase agreement.pdf</div>
+    <div class="e-row" id="e-r2"><div class="e-ic"></div>Purchase agreement (signed).pdf<span class="e-badge">Signed</span></div>
+    <div id="e-flash"></div>
+  </div>
+  <script>
+    (function () {
+      const { C, rng, clamp, lerp, seg, expoOut, inOut, easeOut } = NL;
+      const { rr } = FILM;
+      const cv = document.getElementById("e-cv");
+      const g = cv.getContext("2d");
+      const SPLIT = 2.0, SEAL = 0.65;
+      const PARTY = [C.green, "#e0f0e0", C.gold];
+      function sigPoint(u, seed) {
+        // capital loop, smaller cursive letters, then a flourish back under the name
+        if (u < 0.82) {
+          const v = u / 0.82, a = 26 + seed * 3;
+          const amp = v < 0.14 ? 1.25 : 0.42 + 0.18 * Math.sin(v * 11 + seed);
+          return [0.06 + v * 0.8 + 0.05 * amp * Math.cos(v * a), 0.56 - 0.3 * amp * Math.sin(v * a) - 0.08 * v];
+        }
+        const w = (u - 0.82) / 0.18;
+        return [0.86 - w * 0.62 + 0.04 * Math.sin(w * 3.1), 0.48 + 0.3 * Math.sin(w * 1.6)];
+      }
+      function sig(x, y, w, h, seed) {
+        g.strokeStyle = "#ecefe5"; g.lineWidth = 3; g.lineCap = "round"; g.lineJoin = "round"; g.beginPath();
+        for (let k = 0; k <= 240; k++) { const [ux, uy] = sigPoint(k / 240, seed); k ? g.lineTo(x + ux * w, y + uy * h) : g.moveTo(x + ux * w, y + uy * h); }
+        g.stroke();
+      }
+      function page(x, y, w, audit) {
+        const h = w * 1.36, s = w / 640;
+        g.fillStyle = audit ? "#18211b" : "#1d2620"; rr(g, x, y, w, h, 8); g.fill();
+        g.strokeStyle = "rgba(224,240,224,0.18)"; g.lineWidth = 2; g.stroke();
+        const r = rng(audit ? 12 : 4);
+        if (audit) {
+          for (let k = 0; k < 14; k++) { g.fillStyle = k % 2 ? "rgba(174,183,166,0.18)" : "rgba(174,183,166,0.10)"; g.fillRect(x + 50 * s, y + (90 + k * 50) * s, w - 100 * s, 40 * s); }
+          return;
+        }
+        g.fillStyle = "#e0f0e0"; g.font = `560 ${46 * s}px "Fraunces"`; g.textBaseline = "top"; g.fillText("Purchase agreement", x + 56 * s, y + 60 * s);
+        g.fillStyle = "rgba(174,183,166,0.32)";
+        for (let k = 0; k < 15; k++) { const lw = (0.55 + r() * 0.4) * (w - 112 * s); g.fillRect(x + 56 * s, y + (150 + k * 30) * s, lw, 9 * s); }
+        PARTY.forEach((col, i) => {
+          const fx = x + (56 + i * 184) * s, fy = y + 680 * s, fw = 160 * s, fh = 92 * s;
+          g.fillStyle = col; g.fillRect(fx + 10 * s, fy + fh - 16 * s, fw - 20 * s, 3 * s);
+          sig(fx, fy, fw, fh * 0.9, i + 1);
+        });
+      }
+      function seal(x, y, r, k) {
+        if (k <= 0) return;
+        const sc = k < 1 ? lerp(2.2, 1, easeOut(k)) : 1;
+        g.save(); g.translate(x, y); g.scale(sc, sc);
+        g.strokeStyle = C.gold; g.lineWidth = 7; g.beginPath(); g.arc(0, 0, r, 0, 6.283); g.stroke();
+        g.lineWidth = 3; g.beginPath(); g.arc(0, 0, r * 0.78, 0, 6.283); g.stroke();
+        g.lineWidth = 10; g.lineCap = "round"; g.beginPath(); g.moveTo(-r * 0.32, 0); g.lineTo(-r * 0.06, r * 0.26); g.lineTo(r * 0.36, -r * 0.28); g.stroke();
+        g.restore();
+      }
+      function draw(t) {
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.fillStyle = C.ground; g.fillRect(0, 0, 1920, 1080);
+        if (t < SPLIT) {
+          const z = lerp(1.0, 1.05, inOut(seg(t, 0, SPLIT)));
+          g.setTransform(z, 0, 0, z, 640 - 640 * z, 540 - 540 * z);
+          const a1 = easeOut(seg(t, 0.2, 0.45)), a2 = easeOut(seg(t, 0.35, 0.6));
+          if (a2 > 0) page(lerp(330, 410, a2), lerp(110, 150, a2), 600, true);
+          if (a1 > 0) page(lerp(330, 370, a1), lerp(110, 130, a1), 600, true);
+          page(330, 110, 600, false);
+          seal(872, 892, 80, clamp((t - SEAL) / 0.18, 0, 1));
+        }
+        g.setTransform(1, 0, 0, 1, 0, 0);
+      }
+      const P = { t: 0 };
+      const tl = gsap.timeline({ paused: true });
+      tl.to(P, { t: 4.2, duration: 4.2, ease: "none", onUpdate: () => draw(P.t) }, 0);
+      tl.set("#e-glow", { opacity: 0 }, 0);
+      tl.set("#e-glow", { opacity: 1 }, SEAL);
+      tl.set("#e-h1", { opacity: 1 }, SEAL + 0.1);
+      tl.set("#e-l", { opacity: 1 }, SEAL + 0.25);
+      tl.set(["#e-h1", "#e-l"], { opacity: 0 }, SPLIT);
+      tl.set(["#e-h2", "#e-r1"], { opacity: 1 }, SPLIT);
+      tl.set("#e-r2", { opacity: 1 }, SPLIT + 0.4);
+      tl.fromTo("#e-r2", { scale: 1.06 }, { scale: 1, duration: 0.3, ease: "expo.out" }, SPLIT + 0.4);
+      tl.fromTo("#e-r2", { backgroundColor: "#2c4a33" }, { backgroundColor: "#171f1a", duration: 0.5, ease: "power2.out" }, SPLIT + 0.4);
+      tl.set("#e-flash", { opacity: 0 }, 0);
+      tl.to("#e-flash", { opacity: 0.4, duration: 0.033 }, SPLIT);
+      tl.to("#e-flash", { opacity: 0, duration: 0.033 }, SPLIT + 0.066);
+      tl.to("#e-flash", { opacity: 0.8, duration: 0.1, ease: "power2.in" }, 4.1);
+      draw(0);
+      window.__timelines["seal"] = tl;
+    })();
+  </script>
+</template>

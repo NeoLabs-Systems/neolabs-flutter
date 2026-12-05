@@ -1,0 +1,101 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #0e1511; overflow: hidden; }
+    #d-cv { position: absolute; inset: 0; width: 100%; height: 100%; }
+    #d-head { position: absolute; left: 156px; bottom: 100px; font-family: "Fraunces"; font-weight: 560; font-size: 132px; letter-spacing: -0.02em;
+      line-height: 1; color: #e0f0e0; opacity: 0; text-shadow: 0 0 40px rgba(14,21,17,0.9); }
+    #d-flash { position: absolute; inset: 0; background: #e0f0e0; opacity: 0; }
+  </style>
+  <div id="root" data-composition-id="desk" data-width="1920" data-height="1080">
+    <canvas id="d-cv" width="1920" height="1080"></canvas>
+    <div id="d-head">1 seat left.</div>
+    <div id="d-flash"></div>
+  </div>
+  <script>
+    (function () {
+      // Its own browser opens on the seat map. Seats blink out one by one while its cursor scans;
+      // when 11C is the last one, the cursor glides over and takes it. The label is drawn so its clock can run.
+      const { C, rng, lerp, seg, expoOut, inOut, rr, win, cursor, path, ripple } = NL;
+      const cv = document.getElementById("d-cv");
+      const g = cv.getContext("2d");
+      const DUR = 4.4, ROWS = 18, SW = 84, SH = 78, CLICK = 3.45;
+      const X0 = 960 - (ROWS * SW) / 2 + 6, Y0 = 250;
+      const R = rng(41);
+      const seats = [];
+      for (let r = 0; r < ROWS; r++) for (let s = 0; s < 6; s++) seats.push({ r, s, at: -1 });
+      const target = seats.find(q => q.r === 10 && q.s === 2);
+      const free = [];
+      seats.forEach(q => { if (q !== target && R() < 0.1 && free.length < 11) free.push(q); });
+      free.forEach((q, k) => { q.at = 0.5 + 1.8 * Math.pow(k / (free.length - 1), 0.85); });
+      seats.forEach(q => { if (q !== target && !free.includes(q)) q.at = 0; });
+      target.at = 99;
+      const pos = q => [X0 + q.r * SW, Y0 + q.s * SH + (q.s >= 3 ? 44 : 0)];
+      const [tx, ty] = pos(target);
+      // Cursor: hunting along the free seats as they vanish, then onto 11C.
+      const KEYS = [[0, 1500, 980]];
+      free.forEach(q => { const [x, y] = pos(q); KEYS.push([q.at - 0.04, x + 40, y + 40]); });
+      KEYS.push([2.75, tx + 120, ty + 160], [CLICK - 0.03, tx + 34, ty + 34], [DUR, tx + 44, ty + 50]);
+      function draw(t) {
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.fillStyle = C.ground; g.fillRect(0, 0, 1920, 1080);
+        const open = expoOut(seg(t, 0, 0.4));
+        const push = inOut(seg(t, 2.3, 3.4));
+        const z = lerp(0.9, 1.0, open) * lerp(1, 1.12, push) * lerp(1, 1.025, seg(t, 3.4, DUR));
+        const fx = lerp(960, tx + 32, push * 0.5) + 8 * Math.sin(t * 0.9), fy = lerp(540, ty + 32, push * 0.5);
+        g.setTransform(z, 0, 0, z, 960 - fx * z, 540 - fy * z);
+        g.globalAlpha = Math.min(1, open * 1.5);
+        win(g, 100, 60, 1720, 960, "");
+        rr(g, 1000, 130, 760, 48, 24); g.fillStyle = C.panel2; g.fill();
+        g.font = '500 24px "Geist Mono"'; g.fillStyle = C.muted; g.textBaseline = "middle"; g.fillText("airline.example/rebook", 1034, 155);
+        seats.forEach(q => {
+          const [x, y] = pos(q);
+          const pop = q.at > 0 ? seg(t, q.at, q.at + 0.16) : 1;
+          const taken = q.at >= 0 && t >= q.at;
+          if (q === target && t >= CLICK) {
+            const s = 1 + 0.25 * (1 - expoOut(seg(t, CLICK, CLICK + 0.3)));
+            g.save(); g.translate(x + 32, y + 32); g.scale(s, s); g.translate(-x - 32, -y - 32);
+            rr(g, x, y, 64, 64, 12); g.fillStyle = C.ink2; g.fill();
+            const k = seg(t, CLICK + 0.05, CLICK + 0.25);
+            g.strokeStyle = C.ground; g.lineWidth = 7; g.lineCap = "round"; g.lineJoin = "round";
+            g.beginPath(); g.moveTo(x + 18, y + 33);
+            if (k < 0.4) g.lineTo(lerp(x + 18, x + 28, k / 0.4), lerp(y + 33, y + 43, k / 0.4)); else { g.lineTo(x + 28, y + 43); g.lineTo(lerp(x + 28, x + 47, (k - 0.4) / 0.6), lerp(y + 43, y + 22, (k - 0.4) / 0.6)); }
+            g.stroke(); g.restore();
+            return;
+          }
+          rr(g, x, y, 64, 64, 12);
+          if (taken) { g.fillStyle = pop < 1 ? C.ink2 : "rgba(130,140,124,0.32)"; g.fill(); if (pop < 1) { g.strokeStyle = `rgba(224,240,224,${1 - pop})`; g.lineWidth = 3; rr(g, x - 14 * pop, y - 14 * pop, 64 + 28 * pop, 64 + 28 * pop, 14); g.stroke(); } }
+          else { g.fillStyle = "rgba(125,191,134,0.14)"; g.fill(); g.strokeStyle = C.green; g.lineWidth = 4; g.stroke(); }
+        });
+        const left = 1 + free.filter(q => t < q.at).length;
+        if (left === 1 && t < CLICK) {
+          const p = 0.5 + 0.5 * Math.sin(t * 9);
+          g.strokeStyle = C.ink2; g.lineWidth = 5; const s = 50 + 8 * p, cx = tx + 32, cy = ty + 32;
+          [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b]) => { const x = cx + a * s, y = cy + b * s; g.beginPath(); g.moveTo(x, y - b * 18); g.lineTo(x, y); g.lineTo(x - a * 18, y); g.stroke(); });
+        }
+        ripple(g, tx + 34, ty + 34, CLICK, t);
+        const [mx, my] = path(KEYS, t);
+        if (t > 0.25) cursor(g, mx, my, t >= CLICK && t < CLICK + 0.1 ? 1 : 0);
+        g.globalAlpha = 1;
+        // Label with a running clock (screen space).
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        const sec = 8 * 60 + 41 + Math.floor(t * 3);
+        const clock = "03:" + String(Math.floor(sec / 60)).padStart(2, "0") + ":" + String(sec % 60).padStart(2, "0");
+        g.font = '500 32px "Geist Mono"'; g.letterSpacing = "3.2px"; g.textBaseline = "middle";
+        const lab = "REBOOKING // ";
+        const w = g.measureText(lab).width, cw = g.measureText(clock).width;
+        rr(g, 96, 100, w + cw + 56, 64, 32); g.fillStyle = "rgba(14,21,17,0.88)"; g.fill();
+        g.fillStyle = C.soft; g.fillText(lab, 124, 133);
+        g.fillStyle = C.ink2; g.fillText(clock, 124 + w, 133); g.letterSpacing = "0px";
+      }
+      const P = { t: 0 };
+      const tl = gsap.timeline({ paused: true });
+      tl.to(P, { t: DUR, duration: DUR, ease: "none", onUpdate: () => draw(P.t) }, 0);
+      tl.fromTo("#d-head", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.25, ease: "expo.out" }, 2.4);
+      tl.set("#d-flash", { opacity: 0 }, 0);
+      tl.to("#d-flash", { opacity: 0.4, duration: 0.033 }, 2.33);
+      tl.to("#d-flash", { opacity: 0, duration: 0.033 }, 2.363);
+      draw(0);
+      window.__timelines["desk"] = tl;
+    })();
+  </script>
+</template>

@@ -1,0 +1,45 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #0e1511; overflow: hidden; }
+    #e-glow { position: absolute; inset: 0; background: radial-gradient(ellipse 50% 45% at 50% 46%, rgba(225,176,82,0.13), rgba(225,176,82,0) 70%); opacity: 0; }
+    #e-logo { position: absolute; left: 635px; top: 413.6px; width: 180px; height: 180px; overflow: visible; }
+    #e-word { position: absolute; left: 845px; top: 410px; height: 186px; display: flex; align-items: center; font-family: "Fraunces"; font-weight: 560;
+      font-size: 150px; letter-spacing: -0.03em; color: #e0f0e0; line-height: 1; clip-path: inset(0 100% 0 0); }
+    #e-tag { position: absolute; left: 0; right: 0; top: 660px; text-align: center; font-family: "Fraunces"; font-weight: 560; font-size: 54px;
+      letter-spacing: -0.01em; color: #e0f0e0; opacity: 0; }
+    #e-tag em { font-style: italic; font-weight: 420; color: #e1b052; }
+    #e-sub { position: absolute; left: 0; right: 0; top: 760px; text-align: center; font-family: "Geist Mono"; font-weight: 500; font-size: 28px;
+      letter-spacing: 0.12em; text-transform: uppercase; color: #828c7c; opacity: 0; }
+  </style>
+  <div id="root" data-composition-id="endcard" data-width="1920" data-height="1080">
+    <div id="e-glow"></div>
+    <svg id="e-logo" viewBox="0 0 100 100">
+      <rect id="e-sq" width="100" height="100" rx="22.5" fill="#4b5750"/>
+      <g fill="none" stroke="#ecefe5" stroke-width="4.6" stroke-linecap="round">
+        <circle id="e-c" cx="48" cy="52" r="25" pathLength="1"/>
+        <ellipse id="e-el" cx="48" cy="52" rx="10.5" ry="25" pathLength="1"/>
+        <path id="e-l1" d="M23.6 46.5h48.8" pathLength="1"/>
+        <path id="e-l2" d="M25.5 62h45" pathLength="1"/>
+      </g>
+      <circle id="e-dot" cx="74" cy="25" r="6.2" fill="#e1b052"/>
+    </svg>
+    <div id="e-word">NeoEOS</div>
+    <div id="e-tag">Ask the planet. <em>Get evidence.</em></div>
+    <div id="e-sub">Self-hosted Earth intelligence · NeoLabs</div>
+  </div>
+  <script>
+    (function () {
+      const tl = gsap.timeline({ paused: true });
+      tl.fromTo("#e-sq", { scale: 0, transformOrigin: "48px 52px" }, { scale: 1, duration: 0.32, ease: "back.out(1.6)" }, 0.05);
+      tl.fromTo("#e-c", { strokeDasharray: 1, strokeDashoffset: 0 }, { strokeDashoffset: 0, duration: 0.01 }, 0);
+      tl.fromTo(["#e-el", "#e-l1", "#e-l2"], { strokeDasharray: 1, strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.3, stagger: 0.06, ease: "power3.out" }, 0.12);
+      tl.fromTo("#e-dot", { y: -60, scale: 0, transformOrigin: "74px 25px" }, { y: 0, scale: 1, duration: 0.4, ease: "bounce.out" }, 0.38);
+      tl.fromTo("#e-word", { clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0% 0 0)", duration: 0.4, ease: "expo.out" }, 0.55);
+      tl.fromTo("#e-glow", { opacity: 0 }, { opacity: 1, duration: 0.6, ease: "power2.out" }, 0.4);
+      tl.fromTo("#e-tag", { opacity: 0 }, { opacity: 1, duration: 0.01 }, 0.75);
+      tl.fromTo("#e-tag em", { color: "#e0f0e0" }, { color: "#e1b052", duration: 0.2 }, 0.95);
+      tl.fromTo("#e-sub", { opacity: 0 }, { opacity: 1, duration: 0.01 }, 0.9);
+      window.__timelines["endcard"] = tl;
+    })();
+  </script>
+</template>

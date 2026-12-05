@@ -1,0 +1,130 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #0e1511; overflow: hidden; }
+    #s-cv { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .s-h { position: absolute; left: 120px; font-family: "Fraunces"; font-weight: 560; font-size: 132px; letter-spacing: -0.02em; line-height: 1.0; color: #e0f0e0; opacity: 0; }
+    #s-h1 { top: 400px; }
+    #s-h2 { top: 96px; }
+    .s-l { position: absolute; left: 124px; font-family: "Geist Mono"; font-weight: 500; font-size: 34px; letter-spacing: 0.1em; text-transform: uppercase; color: #e1b052; opacity: 0; }
+    #s-l1 { top: 330px; }
+    #s-l2 { top: 252px; }
+    #s-l3 { top: 96px; font-size: 44px; }
+    #s-chip { position: absolute; left: 50%; top: 800px; transform: translateX(-50%); font-family: "Geist"; font-weight: 500; font-size: 52px; color: #0e1511;
+      background: #7dbf86; padding: 18px 40px; border-radius: 16px; opacity: 0; white-space: nowrap; }
+    #s-flash { position: absolute; inset: 0; background: #e0f0e0; opacity: 0; }
+  </style>
+  <div id="root" data-composition-id="sign" data-width="1920" data-height="1080">
+    <canvas id="s-cv" width="1920" height="1080"></canvas>
+    <div class="s-l" id="s-l1">Open until 00:00</div>
+    <div class="s-h" id="s-h1">Deadline:<br>midnight.</div>
+    <div class="s-h" id="s-h2">One left.</div>
+    <div class="s-l" id="s-l2">23:58</div>
+    <div class="s-l" id="s-l3">23:59</div>
+    <div id="s-chip">Everyone signed</div>
+    <div id="s-flash"></div>
+  </div>
+  <script>
+    (function () {
+      const { C, clamp, lerp, seg, expoOut, inOut, easeOut } = NL;
+      const { rr } = FILM;
+      const cv = document.getElementById("s-cv");
+      const g = cv.getContext("2d");
+      const E2 = 2.0, SIL = 4.0, LAST = 5.2, STROKE0 = 5.25, STROKE1 = 5.9, DONE = 5.95;
+      const PARTY = [C.green, "#e0f0e0", C.gold];
+      // A handwritten-looking signature in a unit box.
+      function sigPoint(u, seed) {
+        // capital loop, smaller cursive letters, then a flourish back under the name
+        if (u < 0.82) {
+          const v = u / 0.82, a = 26 + seed * 3;
+          const amp = v < 0.14 ? 1.25 : 0.42 + 0.18 * Math.sin(v * 11 + seed);
+          return [0.06 + v * 0.8 + 0.05 * amp * Math.cos(v * a), 0.56 - 0.3 * amp * Math.sin(v * a) - 0.08 * v];
+        }
+        const w = (u - 0.82) / 0.18;
+        return [0.86 - w * 0.62 + 0.04 * Math.sin(w * 3.1), 0.48 + 0.3 * Math.sin(w * 1.6)];
+      }
+      function signature(x, y, w, h, p, seed, col, lw) {
+        if (p <= 0) return;
+        g.strokeStyle = col; g.lineWidth = lw; g.lineCap = "round"; g.lineJoin = "round";
+        g.beginPath();
+        const N = 240, n = Math.floor(N * clamp(p, 0, 1));
+        for (let k = 0; k <= n; k++) { const [ux, uy] = sigPoint(k / N, seed); k ? g.lineTo(x + ux * w, y + uy * h) : g.moveTo(x + ux * w, y + uy * h); }
+        g.stroke();
+      }
+      function field(x, y, w, h, col, hint, sig, seed, fs) {
+        g.fillStyle = col === C.gold ? "rgba(225,176,82,0.08)" : col === C.green ? "rgba(125,191,134,0.08)" : "rgba(224,240,224,0.06)";
+        rr(g, x, y, w, h, 14); g.fill();
+        g.setLineDash([16, 10]); g.strokeStyle = col; g.lineWidth = 4; rr(g, x, y, w, h, 14); g.stroke(); g.setLineDash([]);
+        g.fillStyle = col; g.fillRect(x + w * 0.06, y + h * 0.8, w * 0.88, 3);
+        if (sig <= 0 && hint) { g.font = `500 ${fs}px "Geist"`; g.textBaseline = "middle"; g.fillStyle = col; g.fillText("Sign here", x + w * 0.08, y + h * 0.45); }
+        signature(x, y, w, h * 0.95, sig, seed, "#ecefe5", Math.max(4, h / 40));
+      }
+      function check(x, y, s, col) {
+        g.strokeStyle = col; g.lineWidth = s / 6; g.lineCap = "round";
+        g.beginPath(); g.moveTo(x - s * 0.4, y); g.lineTo(x - s * 0.1, y + s * 0.3); g.lineTo(x + s * 0.45, y - s * 0.35); g.stroke();
+      }
+      function phoneFrame(x, y, w, h, col) {
+        g.fillStyle = "#171f1a"; g.strokeStyle = col; g.lineWidth = 5; rr(g, x - w / 2, y - h / 2, w, h, w * 0.14); g.fill(); g.stroke();
+      }
+      function draw(t) {
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.fillStyle = C.ground; g.fillRect(0, 0, 1920, 1080);
+        if (t < E2) {
+          // Escalation 1: the first signer, on a phone.
+          const z = lerp(1.0, 1.05, inOut(seg(t, 0, E2)));
+          g.setTransform(z, 0, 0, z, 1300 - 1300 * z, 540 - 540 * z);
+          phoneFrame(1300, 545, 540, 1020, "rgba(224,240,224,0.45)");
+          g.fillStyle = "#1d2620"; rr(g, 1110, 110, 380, 300, 10); g.fill();
+          g.fillStyle = "rgba(174,183,166,0.3)"; for (let k = 0; k < 7; k++) g.fillRect(1140, 150 + k * 34, 300 - (k % 3) * 50, 10);
+          const p = easeOut(seg(t, 0.35, 1.25));
+          field(1090, 520, 420, 220, C.green, true, p, 1, 40);
+          if (t > 1.35) check(1300, 870, 90, C.green);
+        } else if (t < SIL) {
+          // Escalation 2: two have signed; the third waits for its turn.
+          const lt = t - E2;
+          const z = lerp(1.0, 1.04, inOut(seg(lt, 0, 2)));
+          g.setTransform(z, 0, 0, z, 960 - 960 * z, 620 - 620 * z);
+          [[520, 640], [960, 640], [1400, 640]].forEach(([x, y], i) => {
+            const done = i === 0 || (i === 1 && lt > 0.35);
+            const turn = i === 2 && lt > 1.3;
+            const col = done ? PARTY[i] : turn ? C.gold : "rgba(224,240,224,0.3)";
+            phoneFrame(x, y, 300, 560, col);
+            if (done) {
+              field(x - 110, y - 120, 220, 120, PARTY[i], false, 1, i + 1, 0);
+              check(x, y + 140, 80, PARTY[i]);
+            } else if (i === 2 && !turn) {
+              // waiting for its turn: an hourglass
+              g.strokeStyle = "rgba(224,240,224,0.45)"; g.lineWidth = 6; g.beginPath();
+              g.moveTo(x - 50, y - 80); g.lineTo(x + 50, y - 80); g.lineTo(x - 50, y + 80); g.lineTo(x + 50, y + 80); g.closePath(); g.stroke();
+            } else if (turn) {
+              field(x - 110, y - 70, 220, 140, C.gold, false, 0, 3, 0);
+            }
+          });
+        } else {
+          // Silence, then the last signature: one field fills the frame.
+          const z = lerp(1.0, 1.06, inOut(seg(t, SIL, 7.0)));
+          g.setTransform(z, 0, 0, z, 960 - 960 * z, 500 - 500 * z);
+                    const pulse = t < LAST ? 0.5 + 0.5 * Math.sin((t - SIL) * 5) : 1;
+          g.globalAlpha = 0.75 + 0.25 * pulse;
+          field(410, 300, 1100, 400, C.gold, true, easeOut(seg(t, STROKE0, STROKE1)), 3, 64);
+          g.globalAlpha = 1;
+        }
+        g.setTransform(1, 0, 0, 1, 0, 0);
+      }
+      const P = { t: 0 };
+      const tl = gsap.timeline({ paused: true });
+      tl.to(P, { t: 7.0, duration: 7.0, ease: "none", onUpdate: () => draw(P.t) }, 0);
+      tl.set(["#s-h1", "#s-l1"], { opacity: 1 }, 0.15);
+      tl.set(["#s-h1", "#s-l1"], { opacity: 0 }, E2);
+      tl.set(["#s-h2", "#s-l2"], { opacity: 1 }, E2 + 0.15);
+      tl.set(["#s-h2", "#s-l2"], { opacity: 0 }, SIL);
+      tl.set("#s-l3", { opacity: 1 }, SIL + 0.1);
+      tl.set("#s-chip", { opacity: 1 }, DONE);
+      tl.set("#s-flash", { opacity: 0 }, 0);
+      [E2, SIL].forEach(at => { tl.to("#s-flash", { opacity: 0.45, duration: 0.033 }, at); tl.to("#s-flash", { opacity: 0, duration: 0.033 }, at + 0.066); });
+      tl.to("#s-flash", { opacity: 0.7, duration: 0.033 }, DONE);
+      tl.to("#s-flash", { opacity: 0, duration: 0.033 }, DONE + 0.066);
+      draw(0);
+      window.__timelines["sign"] = tl;
+    })();
+  </script>
+</template>

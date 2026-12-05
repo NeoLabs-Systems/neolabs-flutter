@@ -1,0 +1,172 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #0e1511; overflow: hidden; }
+    #o-world { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+    #o-cv { position: absolute; inset: 0; width: 1920px; height: 1080px; }
+    .o-head { position: absolute; left: 160px; top: 90px; opacity: 0; }
+    .o-head .k { font-family: "Geist Mono"; font-weight: 500; font-size: 30px; letter-spacing: 0.1em; color: #e1b052; text-transform: uppercase; }
+    .o-head .h { font-family: "Fraunces"; font-weight: 560; font-size: 116px; line-height: 1; letter-spacing: -0.02em; color: #e0f0e0; margin-top: 16px; }
+    #o-ok .k { color: #7dbf86; }
+    .o-name { position: absolute; left: 1530px; font-family: "Geist"; font-weight: 500; font-size: 64px; line-height: 1; color: #e0f0e0; }
+    #o-app { position: absolute; left: 110px; top: 455px; width: 330px; height: 150px; border: 2px solid rgba(224,240,224,0.35); border-radius: 18px;
+      background: #141c17; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    #o-app .t { font-family: "Geist"; font-weight: 500; font-size: 52px; color: #e0f0e0; line-height: 1.1; }
+    #o-tok { font-family: "Geist Mono"; font-weight: 500; font-size: 34px; color: #7dbf86; opacity: 0; margin-top: 6px; }
+    #o-tile { position: absolute; left: 815px; top: 445px; width: 170px; height: 170px; }
+  </style>
+  <div id="root" data-composition-id="route" data-width="1920" data-height="1080">
+    <div id="o-world">
+      <canvas id="o-cv" width="1920" height="1080"></canvas>
+      <div id="o-app"><div class="t">Your app</div><div id="o-tok">0 tokens</div></div>
+      <svg id="o-tile" viewBox="0 0 100 100"><rect width="100" height="100" rx="22.5" fill="#5a5a40"/>
+        <g fill="none" stroke="#ecefe5" stroke-width="5" stroke-linecap="round">
+          <circle cx="50" cy="50" r="17" stroke-dasharray="78 29" transform="rotate(-35 50 50)"/>
+          <circle cx="50" cy="50" r="30" stroke-dasharray="150 39" transform="rotate(70 50 50)"/></g>
+        <circle cx="50" cy="50" r="7" fill="#ecefe5"/><circle cx="50" cy="20" r="5.6" fill="#e1b052"/></svg>
+      <div class="o-name" id="o-n0" style="top:218px">Groq</div>
+      <div class="o-name" id="o-n1" style="top:398px">Cerebras</div>
+      <div class="o-name" id="o-n2" style="top:578px">Gemini</div>
+      <div class="o-name" id="o-n3" style="top:758px">Mistral</div>
+    </div>
+    <div class="o-head" id="o-429"><div class="k">Groq // 429</div><div class="h">Rate limited.</div></div>
+    <div class="o-head" id="o-down"><div class="k" id="o-timer">Cerebras // no bytes 1.0 s</div><div class="h">Provider down.</div></div>
+    <div class="o-head" id="o-ok"><div class="k">Gemini // answered</div><div class="h">Zero errors.</div></div>
+  </div>
+  <script>
+    (function () {
+      // One request: Groq answers 429, the reroute to Cerebras hangs, the hedge on Gemini answers.
+      // Everything else on the graph is other traffic, always flowing.
+      const { C, rng, clamp, lerp, seg, expoOut, expoIn, inOut, fmt, packets } = NR;
+      const cv = document.getElementById("o-cv");
+      const g = cv.getContext("2d");
+      const world = document.getElementById("o-world");
+      const tok = document.getElementById("o-tok"), timer = document.getElementById("o-timer");
+      const APP = [440, 530], RIN = [815, 530], ROUT = [985, 530], NX = 1480;
+      const NY = [250, 430, 610, 790]; // Groq, Cerebras, Gemini, Mistral
+      const PROV = NY.map(y => [NX, y]);
+      const T429 = 1.5, TRE = 2.0, TARR = 2.5, TDOWN = 3.5, SIL = 5.4, THEDGE = 6.3, TANS = 6.55;
+      const STOP = 110; // the request dot stops this far before a node, never on or beside its marker
+      const Rn = rng(31);
+      const extra = []; // unnamed providers, faint, for scale
+      while (extra.length < 12) { const p = [1290 + Rn() * 590, 110 + Rn() * 820]; if (NY.every(y => Math.abs(p[1] - y) > 70 || p[0] < 1400)) extra.push(p); }
+      const apps = [[230, 330], [270, 760], [190, 870]];
+      const short = (a, b, d) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]); return [b[0] - (b[0] - a[0]) * d / L, b[1] - (b[1] - a[1]) * d / L]; };
+      const at = (a, b, k) => [lerp(a[0], b[0], k), lerp(a[1], b[1], k)];
+      function line(a, b, col, w, dash) { g.setLineDash(dash || []); g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); g.setLineDash([]); }
+      function dot(p, col, r) { g.fillStyle = col; g.beginPath(); g.arc(p[0], p[1], r, 0, 6.283); g.fill(); }
+      function sq(x, y, s, col) { g.fillStyle = col; g.fillRect(x - s / 2, y - s / 2, s, s); }
+      // Camera: focus point and zoom over time.
+      function cam(t) {
+        // Pushed in, the focus sits far enough right that "Your app" leaves the frame whole, never half-cropped.
+        const keys = [[0, 960, 540, 1.0], [1.0, 960, 540, 1.0], [1.5, 1330, 470, 1.12], [2.0, 1330, 470, 1.12], [2.6, 1340, 480, 1.14], [5.39, 1360, 480, 1.2],
+          [5.4, 960, 540, 1.0], [6.3, 960, 540, 1.0], [6.9, 960, 560, 1.04], [9.0, 940, 560, 1.1]];
+        let i = 0; while (i < keys.length - 2 && t >= keys[i + 1][0]) i++;
+        const [t0, x0, y0, z0] = keys[i], [t1, x1, y1, z1] = keys[i + 1];
+        const k = t1 - t0 < 0.02 ? 1 : inOut(seg(t, t0, t1));
+        return [lerp(x0, x1, k), lerp(y0, y1, k), lerp(z0, z1, k)];
+      }
+      function draw(t) {
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.fillStyle = C.ground; g.fillRect(0, 0, 1920, 1080);
+        const grow = expoOut(seg(t, 0, 0.5));
+        const sil = t >= SIL && t < THEDGE;
+        // Other traffic on every idle edge: apps in, providers back.
+        apps.forEach((p, i) => {
+          line(p, RIN, "rgba(224,240,224,0.07)", 1.5);
+          packets(p[0], p[1], RIN[0], RIN[1], t, 300, 110 + i * 17, (x, y) => sq(x, y, 4, "rgba(224,240,224,0.3)"));
+          dot(p, "rgba(224,240,224,0.35)", 5);
+        });
+        extra.forEach((p, i) => {
+          const q = at(ROUT, p, grow);
+          line(ROUT, q, "rgba(224,240,224,0.06)", 1.5);
+          packets(q[0], q[1], ROUT[0], ROUT[1], t, 280 + i * 15, 120 + i * 9, (x, y) => sq(x, y, 4, i % 4 ? "rgba(224,240,224,0.28)" : "rgba(125,191,134,0.45)"));
+          dot(q, "rgba(224,240,224,0.35)", 5);
+        });
+        line(APP, RIN, "rgba(224,240,224,0.25)", 3);
+        packets(RIN[0], RIN[1], APP[0], APP[1] + 0, t, 260, 90, (x, y) => sq(x, y - 8, 4, "rgba(224,240,224,0.3)"));
+        // Named providers.
+        PROV.forEach((p, i) => {
+          const q = at(ROUT, p, grow);
+          const dead429 = i === 0 && t >= T429, hang = i === 1 && t >= TARR, hedge = i === 2 && t >= THEDGE;
+          if (i === 0 && t >= T429 && t < T429 + 0.35) {
+            // 429: the edge glitches, gold, jagged, then goes dashed.
+            const r = rng(Math.floor(t * 60) + 7); g.strokeStyle = C.gold; g.lineWidth = 4; g.beginPath();
+            for (let s = 0; s <= 14; s++) { const k = s / 14; const pp = at(ROUT, q, k); const j = (r() - 0.5) * 34 * Math.sin(k * Math.PI); s ? g.lineTo(pp[0], pp[1] + j) : g.moveTo(pp[0], pp[1]); }
+            g.stroke();
+            packets(q[0], q[1], ROUT[0], ROUT[1], T429, 420, 70, (x, y) => { sq(x + (r() - 0.5) * 60, y + (r() - 0.5) * 60, 7, C.gold); });
+          } else if (dead429) {
+            line(ROUT, q, "rgba(225,176,82,0.6)", 3, [14, 12]);
+          } else if (hang) {
+            // The hang: packets toward Cerebras slow down, freeze and pile up against it.
+            line(ROUT, q, C.gold, 3);
+            const f = expoOut(seg(t, TARR, TDOWN));
+            const tt = TARR + 0.9 * f; // integrated time: the flow decelerates to a stop
+            packets(ROUT[0], ROUT[1], q[0], q[1], tt, 520, 34, (x, y, k) => {
+              const kk = Math.pow(k, 1 / (1 + 3 * f)); const pp = at(ROUT, short(ROUT, q, STOP + 26), kk);
+              sq(pp[0], pp[1], 8, f > 0.5 ? C.gold : "rgba(224,240,224,0.6)");
+            });
+          } else if (hedge) {
+            line(ROUT, q, C.green, 4);
+          } else {
+            line(ROUT, q, "rgba(224,240,224,0.14)", 2);
+            packets(q[0], q[1], ROUT[0], ROUT[1], t, 380, 80 + i * 10, (x, y) => sq(x, y, 5, "rgba(224,240,224,0.4)"));
+          }
+          const bad = dead429 || (i === 1 && t >= TDOWN), good = i === 2 && t >= TANS;
+          dot(q, bad ? C.gold : good ? C.green : "rgba(224,240,224,0.75)", bad || good ? 13 : 9);
+          if (bad || good) { g.strokeStyle = bad ? C.gold : C.green; g.lineWidth = 2; g.beginPath(); g.arc(q[0], q[1], 24, 0, 6.283); g.stroke(); }
+          if (i === 1 && t >= TDOWN && !sil) { const k = ((t - TDOWN) % 0.5) / 0.5; g.strokeStyle = `rgba(225,176,82,${0.8 * (1 - k)})`; g.lineWidth = 3; g.beginPath(); g.arc(q[0], q[1], 26 + 50 * k, 0, 6.283); g.stroke(); }
+        });
+        // The request dot: always stops short of a node.
+        const G = PROV[0], Ce = PROV[1], Ge = PROV[2];
+        if (t >= 0.5 && t < 1.0) dot(at(APP, RIN, inOut(seg(t, 0.5, 1.0))), C.ink2, 13);
+        else if (t >= 1.0 && t < T429) dot(at(ROUT, short(ROUT, G, STOP), inOut(seg(t, 1.0, T429))), C.ink2, 13);
+        if (t >= T429 && t < T429 + 0.4) {
+          const k = seg(t, T429, T429 + 0.4), c = short(ROUT, G, STOP);
+          g.strokeStyle = `rgba(225,176,82,${1 - k})`; g.lineWidth = 4; g.beginPath(); g.arc(c[0], c[1], 16 + 100 * expoOut(k), 0, 6.283); g.stroke();
+          for (let s = 0; s < 8; s++) { const a = s * 0.785 + 0.3; sq(c[0] + Math.cos(a) * 140 * expoOut(k), c[1] + Math.sin(a) * 140 * expoOut(k), 7 * (1 - k), C.gold); }
+        }
+        if (t >= TRE && t < TARR) dot(at(ROUT, short(ROUT, Ce, STOP), inOut(seg(t, TRE, TARR))), C.ink2, 13);
+        if (t >= TARR && t < THEDGE + 0.3) { const pulse = t >= TDOWN ? 13 + 4 * Math.abs(Math.sin((t - TDOWN) * 6)) : 13; dot(short(ROUT, Ce, STOP), C.ink2, pulse); }
+        // The hedge: a bright, fast trace to Gemini, then the answer streams back.
+        if (t >= THEDGE && t < TANS + 0.1) {
+          const e = short(ROUT, Ge, STOP); const k = expoOut(seg(t, THEDGE, TANS)), k0 = expoOut(seg(t, THEDGE + 0.06, TANS + 0.1));
+          g.strokeStyle = "#f2fbef"; g.lineWidth = 8; g.beginPath(); g.moveTo(...at(ROUT, e, k0)); g.lineTo(...at(ROUT, e, k)); g.stroke();
+        }
+        if (t >= TANS && t < TANS + 0.35) { const k = seg(t, TANS, TANS + 0.35); g.strokeStyle = `rgba(125,191,134,${1 - k})`; g.lineWidth = 5; g.beginPath(); g.arc(Ge[0], Ge[1], 24 + 120 * expoOut(k), 0, 6.283); g.stroke(); }
+        if (t >= TANS) {
+          line(APP, RIN, C.green, 5);
+          packets(Ge[0], Ge[1], ROUT[0], ROUT[1], t, 1000, 30, (x, y) => sq(x, y, 10, C.green));
+          packets(RIN[0], RIN[1], APP[0], APP[1], t, 1000, 30, (x, y) => sq(x, y, 10, C.green));
+        }
+        // Camera and the silence.
+        let [fx, fy, z] = cam(t);
+        // The exit: push into the NeoRouter tile, through its centre dot, into the shield (which opens on that white).
+        if (t > 8.3) {
+          const e = seg(t, 8.3, 9.0), [ax, ay, az] = cam(8.3);
+          fx = lerp(ax, 900, inOut(Math.min(1, e * 1.6))); fy = lerp(ay, 530, inOut(Math.min(1, e * 1.6)));
+          z = az * Math.pow(110 / az, Math.pow(e, 2.4));
+        }
+        let shx = 0, shy = 0;
+        if (t > T429 && t < T429 + 0.25) { const r = rng(Math.floor(t * 30) + 3); shx = (r() - 0.5) * 30; shy = (r() - 0.5) * 30; }
+        world.style.transform = `translate(${960 - fx * z + shx}px, ${540 - fy * z + shy}px) scale(${z})`;
+        world.style.opacity = sil ? 0.25 : 1;
+        tok.textContent = fmt(Math.max(0, (t - TANS - 0.3) * 186)) + " tokens";
+        timer.textContent = "Cerebras // no bytes " + Math.max(1, t - TARR).toFixed(1) + " s";
+      }
+      const P = { t: 0 };
+      const tl = gsap.timeline({ paused: true });
+      tl.to(P, { t: 9.0, duration: 9.0, ease: "none", onUpdate: () => draw(P.t) }, 0);
+      tl.set("#o-429", { opacity: 1 }, T429 + 0.05); tl.set("#o-429", { opacity: 0 }, TDOWN);
+      tl.set("#o-n0", { color: "#e1b052" }, T429);
+      tl.set("#o-down", { opacity: 1 }, TDOWN + 0.05); tl.set("#o-down", { opacity: 0 }, SIL);
+      tl.set("#o-n1", { color: "#e1b052" }, TDOWN);
+      tl.set("#o-n2", { color: "#7dbf86" }, TANS);
+      tl.set("#o-app", { borderColor: "#7dbf86" }, TANS + 0.3);
+      tl.set("#o-tok", { opacity: 1 }, TANS + 0.3);
+      tl.set("#o-ok", { opacity: 1 }, TANS + 0.1);
+      tl.to("#o-ok", { opacity: 0, duration: 0.2 }, 8.3);
+      draw(0);
+      window.__timelines["route"] = tl;
+    })();
+  </script>
+</template>

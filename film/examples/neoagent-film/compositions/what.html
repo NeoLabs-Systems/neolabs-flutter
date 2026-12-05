@@ -1,0 +1,99 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #0e1511; overflow: hidden; }
+    #w-cv { position: absolute; inset: 0; width: 100%; height: 100%; }
+    #w-kick { position: absolute; left: 124px; top: 360px; font-family: "Geist Mono"; font-weight: 500; font-size: 32px; letter-spacing: 0.1em;
+      text-transform: uppercase; color: #aeb7a6; opacity: 0; }
+    #w-head { position: absolute; left: 120px; top: 420px; font-family: "Fraunces"; font-weight: 560; font-size: 132px; letter-spacing: -0.02em;
+      line-height: 1.0; color: #e0f0e0; opacity: 0; }
+    #w-head em { font-style: italic; font-weight: 420; }
+  </style>
+  <div id="root" data-composition-id="what" data-width="1920" data-height="1080">
+    <canvas id="w-cv" width="1920" height="1080"></canvas>
+    <div id="w-kick">NeoAgent // your AI agent</div>
+    <div id="w-head">Its own<br><em>computer.</em></div>
+  </div>
+  <script>
+    (function () {
+      // The agent operating a real-looking booking page on its own computer: cursor, typing, loading, check.
+      const { C, clamp, lerp, seg, expoOut, inOut, rr, win, cursor, path, ripple } = NL;
+      const cv = document.getElementById("w-cv");
+      const g = cv.getContext("2d");
+      const DUR = 3.2;
+      const WX = 800, WY = 110, WW = 1020, WH = 860;
+      const FX = WX + 70, FW = WW - 140;
+      const FIELDS = [["People", "2 people", 0.62, 0.68, 0.95], ["Day", "Friday", 1.08, 1.12, 1.34], ["Time", "20:00", 1.46, 1.5, 1.68]];
+      const FY = i => WY + 300 + i * 132;
+      const BTN = [WX + 70, WY + 700, WW - 140, 96];
+      const CLICKS = [0.62, 1.08, 1.46, 1.95];
+      const KEYS = [[0, 1500, 1000], [0.55, FX + 300, FY(0) + 58], [0.98, FX + 300, FY(0) + 58], [1.05, FX + 260, FY(1) + 58], [1.38, FX + 260, FY(1) + 58], [1.44, FX + 220, FY(2) + 58],
+        [1.72, FX + 220, FY(2) + 58], [1.92, WX + WW / 2 + 40, BTN[1] + 50], [3.2, WX + WW / 2 + 70, BTN[1] + 90]];
+      function txt(s, x, y, font, col) { g.font = font; g.fillStyle = col; g.textBaseline = "middle"; g.fillText(s, x, y); }
+      function draw(t) {
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.fillStyle = C.ground; g.fillRect(0, 0, 1920, 1080);
+        const open = expoOut(seg(t, 0, 0.35));
+        const z = lerp(0.9, 1.0, open) * lerp(1, 1.04, inOut(seg(t, 0.35, DUR)));
+        const ox = WX + WW / 2, oy = 540;
+        g.setTransform(z, 0, 0, z, ox * (1 - z) - 14 * seg(t, 0, DUR), oy * (1 - z));
+        g.globalAlpha = Math.min(1, open * 1.4);
+        const c = win(g, WX, WY, WW, WH, "");
+        g.save(); g.beginPath(); g.rect(c.x, c.y, c.w, c.h); g.clip();
+        // Address bar and site header.
+        rr(g, c.x + 40, c.y + 26, c.w - 80, 56, 28); g.fillStyle = C.panel2; g.fill();
+        txt("tasca-do-bairro.example/book", c.x + 76, c.y + 55, '500 26px "Geist Mono"', C.muted);
+        const loading = seg(t, 2.0, 2.35), done = t >= 2.35;
+        if (!done) {
+          txt("Book a table", FX, WY + 200, '560 64px "Fraunces"', C.ink2);
+          FIELDS.forEach(([lab, val, ck, a, b], i) => {
+            const y = FY(i);
+            txt(lab.toUpperCase(), FX, y - 4, '500 26px "Geist Mono"', C.muted);
+            const active = t >= ck && t < (FIELDS[i + 1] ? FIELDS[i + 1][2] : 1.95);
+            rr(g, FX, y + 18, FW, 80, 14); g.fillStyle = C.panel2; g.fill();
+            g.strokeStyle = active ? C.ink2 : "rgba(224,240,224,0.18)"; g.lineWidth = active ? 3 : 2; g.stroke();
+            const n = Math.floor(val.length * seg(t, a, b));
+            const typed = val.slice(0, n);
+            txt(typed, FX + 28, y + 58, '500 40px "Geist"', C.ink2);
+            if (active && Math.floor(t * 6) % 2 === 0) { g.font = '500 40px "Geist"'; const w = g.measureText(typed).width; g.fillStyle = C.ink2; g.fillRect(FX + 30 + w, y + 38, 3, 42); }
+          });
+          const pressed = t >= 1.95;
+          rr(g, BTN[0], BTN[1], BTN[2], BTN[3], 18); g.fillStyle = pressed ? "#9fd3a6" : C.green; g.fill();
+          if (loading > 0) {
+            g.strokeStyle = C.ground; g.lineWidth = 7; g.lineCap = "round";
+            const a = t * 12; g.beginPath(); g.arc(BTN[0] + BTN[2] / 2, BTN[1] + 48, 22, a, a + 4.2); g.stroke();
+          } else {
+            g.font = '600 40px "Geist"'; const w = g.measureText("Book table").width;
+            txt("Book table", BTN[0] + BTN[2] / 2 - w / 2, BTN[1] + 50, '600 40px "Geist"', C.ground);
+          }
+        } else {
+          const p = expoOut(seg(t, 2.35, 2.7));
+          const cx = c.x + c.w / 2, cy = c.y + 330;
+          g.fillStyle = C.green; g.beginPath(); g.arc(cx, cy, 120 * p, 0, 6.283); g.fill();
+          const k = seg(t, 2.45, 2.7);
+          g.strokeStyle = C.ground; g.lineWidth = 20; g.lineCap = "round"; g.lineJoin = "round";
+          g.beginPath(); g.moveTo(cx - 50, cy + 2);
+          if (k < 0.4) g.lineTo(lerp(cx - 50, cx - 12, k / 0.4), lerp(cy + 2, cy + 40, k / 0.4));
+          else { g.lineTo(cx - 12, cy + 40); g.lineTo(lerp(cx - 12, cx + 56, (k - 0.4) / 0.6), lerp(cy + 40, cy - 36, (k - 0.4) / 0.6)); }
+          g.stroke();
+          g.globalAlpha = seg(t, 2.55, 2.75) * Math.min(1, open * 1.4);
+          g.font = '560 72px "Fraunces"'; const w = g.measureText("Table booked.").width;
+          txt("Table booked.", cx - w / 2, cy + 230, '560 72px "Fraunces"', C.ink2);
+          g.globalAlpha = Math.min(1, open * 1.4);
+        }
+        g.restore();
+        CLICKS.forEach(ck => { const [x, y] = path(KEYS, ck); ripple(g, x, y, ck, t); });
+        const [mx, my] = path(KEYS, t);
+        const press = CLICKS.some(ck => t >= ck && t < ck + 0.1) ? 1 : 0;
+        if (t > 0.2) cursor(g, mx, my, press);
+        g.globalAlpha = 1;
+      }
+      const P = { t: 0 };
+      const tl = gsap.timeline({ paused: true });
+      tl.to(P, { t: DUR, duration: DUR, ease: "none", onUpdate: () => draw(P.t) }, 0);
+      tl.set("#w-kick", { opacity: 1 }, 0.15);
+      tl.set("#w-head", { opacity: 1 }, 0.3);
+      draw(0);
+      window.__timelines["what"] = tl;
+    })();
+  </script>
+</template>

@@ -1,0 +1,80 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #0e1511; overflow: hidden; }
+    #w-cv { position: absolute; inset: 0; width: 100%; height: 100%; }
+    #w-h { position: absolute; left: 120px; top: 96px; font-family: "Fraunces"; font-weight: 560; font-size: 132px; letter-spacing: -0.02em; line-height: 1; color: #e0f0e0; opacity: 0; }
+    #w-l { position: absolute; left: 1080px; top: 880px; width: 400px; text-align: center; font-family: "Geist Mono"; font-weight: 500; font-size: 32px; letter-spacing: 0.1em;
+      text-transform: uppercase; color: #aeb7a6; opacity: 0; white-space: nowrap; }
+  </style>
+  <div id="root" data-composition-id="what" data-width="1920" data-height="1080">
+    <canvas id="w-cv" width="1920" height="1080"></canvas>
+    <div id="w-h">Your own cloud.</div>
+    <div id="w-l">On your server</div>
+  </div>
+  <script>
+    (function () {
+      const { C, rng, clamp, lerp, seg, inOut, expoOut } = NL;
+      const { tile, rr } = FILM;
+      const cv = document.getElementById("w-cv");
+      const g = cv.getContext("2d");
+      const SRV = { x: 1120, y: 370, w: 320, h: 460 };
+      const DEV = [
+        { k: "laptop", x: 400, y: 470, w: 300, h: 190 },
+        { k: "phone", x: 250, y: 800, w: 124, h: 230 },
+        { k: "tablet", x: 640, y: 830, w: 190, h: 250 },
+      ];
+      const R = rng(3);
+      const flights = Array.from({ length: 70 }, (_, i) => ({ d: i % 3, ph: R(), sp: 0.55 + R() * 0.35, i: Math.floor(R() * 24), off: (R() - 0.5) * 120 }));
+      function device(d, glow) {
+        g.fillStyle = "#171f1a"; g.strokeStyle = "rgba(224,240,224,0.55)"; g.lineWidth = 3;
+        rr(g, d.x - d.w / 2, d.y - d.h / 2, d.w, d.h, d.k === "laptop" ? 10 : 18); g.fill(); g.stroke();
+        if (d.k === "laptop") { g.beginPath(); g.moveTo(d.x - d.w / 2 - 30, d.y + d.h / 2 + 14); g.lineTo(d.x + d.w / 2 + 30, d.y + d.h / 2 + 14); g.stroke(); }
+        // a little grid of thumbnails on each screen
+        const cols = d.k === "phone" ? 2 : 3, rows = d.k === "laptop" ? 2 : 3, pad = 14;
+        const cw = (d.w - pad * 2 - (cols - 1) * 8) / cols, ch = (d.h - pad * 2 - (rows - 1) * 8) / rows;
+        for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+          const x = d.x - d.w / 2 + pad + c * (cw + 8), y = d.y - d.h / 2 + pad + r * (ch + 8);
+          g.save(); rr(g, x, y, cw, ch, 4); g.clip(); FILM.photo(g, x, y, cw, ch, r * 3 + c + DEV.indexOf(d) * 9); g.restore();
+        }
+      }
+      function draw(t) {
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.fillStyle = C.ground; g.fillRect(0, 0, 1920, 1080);
+        const z = lerp(1.0, 1.05, inOut(seg(t, 0, 3.0)));
+        g.setTransform(z, 0, 0, z, 960 - 960 * z, 540 - 540 * z);
+        DEV.forEach(d => device(d));
+        // Files fly from every device into the server; they vanish at its wall (masked).
+        g.save(); g.beginPath(); g.rect(-200, -200, SRV.x + 6 + 200, 1500); g.clip();
+        flights.forEach(f => {
+          const d = DEV[f.d];
+          const p = ((t * f.sp + f.ph) % 1);
+          const on = t * f.sp + f.ph > 0.25;
+          if (!on) return;
+          const sx = d.x + d.w / 2, sy = d.y + f.off * 0.3, ex = SRV.x + 40, ey = SRV.y + SRV.h / 2 + f.off;
+          const mx = (sx + ex) / 2, my = Math.min(sy, ey) - 140;
+          const u = p, x = (1 - u) * (1 - u) * sx + 2 * (1 - u) * u * mx + u * u * ex, y = (1 - u) * (1 - u) * sy + 2 * (1 - u) * u * my + u * u * ey;
+          const s = 58;
+          tile(g, x - s / 2, y - s / 2, s, s, f.i, t, 0, false);
+        });
+        g.restore();
+        // The server: yours.
+        g.fillStyle = "#141c17"; rr(g, SRV.x, SRV.y, SRV.w, SRV.h, 22); g.fill();
+        g.strokeStyle = C.green; g.lineWidth = 4; g.stroke();
+        for (let k = 0; k < 6; k++) {
+          const y = SRV.y + 60 + k * 62;
+          g.fillStyle = "rgba(125,191,134,0.18)"; rr(g, SRV.x + 40, y, SRV.w - 80, 36, 6); g.fill();
+          const fill = clamp(t * 0.5 + k * 0.07, 0, 1);
+          g.fillStyle = "rgba(125,191,134,0.7)"; rr(g, SRV.x + 40, y, (SRV.w - 80) * (0.2 + 0.8 * fill), 36, 6); g.fill();
+        }
+        g.setTransform(1, 0, 0, 1, 0, 0);
+      }
+      const P = { t: 0 };
+      const tl = gsap.timeline({ paused: true });
+      tl.to(P, { t: 3.0, duration: 3.0, ease: "none", onUpdate: () => draw(P.t) }, 0);
+      tl.set("#w-h", { opacity: 1 }, 0.5);
+      tl.set("#w-l", { opacity: 1 }, 0.8);
+      draw(0);
+      window.__timelines["what"] = tl;
+    })();
+  </script>
+</template>
