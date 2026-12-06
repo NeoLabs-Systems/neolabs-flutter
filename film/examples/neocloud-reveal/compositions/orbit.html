@@ -1,0 +1,81 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #0e1511; overflow: hidden; }
+    #o-cv { position: absolute; inset: 0; width: 100%; height: 100%; }
+    #o-flash { position: absolute; inset: 0; background: #e0f0e0; opacity: 0; }
+  </style>
+  <div id="root" data-composition-id="orbit" data-width="1920" data-height="1080">
+    <canvas id="o-cv" width="1920" height="1080"></canvas>
+    <div id="o-flash"></div>
+  </div>
+  <script>
+    (function () {
+      // The hit: every file in orbit around your own server, the rings still spinning down.
+      // The last few files snap home, then the whole system shrinks into the logo's place.
+      const { C, rng, clamp, lerp, seg, easeOut, expoOut, inOut } = NL;
+      const { tile } = FILM;
+      const cv = document.getElementById("o-cv");
+      const g = cv.getContext("2d");
+      const D2R = Math.PI / 180;
+      const ARC = [[17, 7 * D2R, 78 / 17], [30, 112 * D2R, 150 / 30]];
+      const DOT_A = -48 * D2R, END = { cx: 650, cy: 500, S: 1.8 };
+      const LATE = []; // the last files home: must match tools/sound.py (0.8 + j * 0.18)
+      window.FILES.forEach((f, i) => { if (i % 25 === 3) LATE.push(i); });
+      const lateAt = i => { const j = LATE.indexOf(i); return j < 0 ? -1 : 0.8 + j * 0.18; };
+      const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+      function draw(t) {
+        g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
+        g.fillStyle = C.ground; g.fillRect(0, 0, 1920, 1080);
+        const shrink = inOut(seg(t, 2.6, 4.55));
+        const S = lerp(lerp(12.2, 11, expoOut(seg(t, 0, 1.0))), END.S, shrink);
+        const sk = 1 - seg(t, 0, 0.2), q = rng(Math.floor(t * 30) + 19);
+        const cx = lerp(960, END.cx, shrink) + (q() - 0.5) * 16 * sk, cy = lerp(540, END.cy, shrink) + (q() - 0.5) * 16 * sk;
+        const settle = 1 - easeOut(seg(t, 0, 2.2));
+        const ph = [1.2 * settle, -0.9 * settle, 0.6 * settle];
+        const solid = seg(t, 3.7, 4.5);
+        // Ring bands under the tiles; they become the logo's strokes.
+        g.lineCap = "round";
+        ARC.forEach(([r, a0, sp], i) => {
+          g.strokeStyle = `rgba(236,239,229,${lerp(0.16, 1, solid)})`; g.lineWidth = 5 * S;
+          g.beginPath(); g.arc(cx, cy, r * S, a0 + ph[i], a0 + ph[i] + sp); g.stroke();
+        });
+        const sz = 22 * S / 11;
+        window.FILES.forEach((f, i) => {
+          const th = f.ring === 2 ? f.a + ph[2] : ARC[f.ring][1] + f.a + ph[f.ring];
+          let x = cx + Math.cos(th) * f.r * S, y = cy + Math.sin(th) * f.r * S, s = sz;
+          const la = lateAt(i);
+          if (la >= 0) {
+            if (t < la - 0.5) return;
+            const e = easeOut(seg(t, la - 0.5, la));
+            const sa = th + 0.9, sr = 900;
+            x = lerp(cx + Math.cos(sa) * sr, x, e); y = lerp(cy + Math.sin(sa) * sr, y, e); s = lerp(40, sz, e);
+          }
+          g.globalAlpha = 1 - solid;
+          if (s >= 9) tile(g, x - s / 2, y - s / 2, s, s, f.i, t, 0, false);
+          else { g.fillStyle = "#ecefe5"; g.fillRect(x - s / 2, y - s / 2, s, s); }
+          if (la >= 0 && t >= la && t < la + 0.35) {
+            const k = (t - la) / 0.35; g.globalAlpha = (1 - k) * 0.8; g.strokeStyle = "#e0f0e0"; g.lineWidth = 1.5;
+            g.strokeRect(x - s / 2 - 8 * k, y - s / 2 - 8 * k, s + 16 * k, s + 16 * k);
+          }
+        });
+        // Core becomes solid; the gold dot rides the outer ring.
+        g.globalAlpha = Math.max(solid, 0.0);
+        g.fillStyle = "#ecefe5"; g.beginPath(); g.arc(cx, cy, 7 * S, 0, 6.283); g.fill();
+        g.globalAlpha = 1;
+        const da = DOT_A + ph[1];
+        g.fillStyle = C.gold;
+        g.beginPath(); g.arc(cx + Math.cos(da) * 30 * S, cy + Math.sin(da) * 30 * S, lerp(18, 5.6 * S, expoOut(seg(t, 0, 0.5))), 0, 6.283); g.fill();
+        // Shock ring.
+        const sr = seg(t, 0, 0.9);
+        if (sr < 1) { g.strokeStyle = `rgba(224,240,224,${0.5 * (1 - sr)})`; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, 36 * S * (1 + 0.6 * easeOut(sr)), 0, 6.283); g.stroke(); }
+      }
+      const P = { t: 0 };
+      const tl = gsap.timeline({ paused: true });
+      tl.to(P, { t: 4.6, duration: 4.6, ease: "none", onUpdate: () => draw(P.t) }, 0);
+      tl.set("#o-flash", { opacity: 0.5 }, 0);
+      tl.set("#o-flash", { opacity: 0 }, 0.067);
+      draw(0);
+      window.__timelines["orbit"] = tl;
+    })();
+  </script>
+</template>

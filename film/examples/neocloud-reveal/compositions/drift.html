@@ -1,0 +1,120 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #0e1511; overflow: hidden; }
+    #d-cv { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .d-line { position: absolute; left: 0; right: 0; top: 540px; text-align: center; font-family: "Fraunces"; font-weight: 560; font-size: 84px;
+      line-height: 1.1; letter-spacing: -0.02em; color: #e0f0e0; }
+    .d-line span { opacity: 0; }
+    .d-line em { font-style: italic; font-weight: 420; color: #aeb7a6; }
+    #d-m2 { font-family: "Geist Mono"; font-weight: 500; font-size: 40px; letter-spacing: 0.14em; top: 564px; text-transform: uppercase; }
+    #d-m2 span { margin: 0 0.5em; }
+  </style>
+  <div id="root" data-composition-id="drift" data-width="1920" data-height="1080">
+    <canvas id="d-cv" width="1920" height="1080"></canvas>
+    <div id="d-m1" class="d-line"><span>Your</span> <span>life</span> <span>is</span> <span>in</span> <span>files.</span></div>
+    <div id="d-m2" class="d-line"><span id="d-w1">Photos.</span><span id="d-w2" style="color:#e1b052">Contracts.</span><span id="d-w3">Scans.</span><span id="d-w4">Videos.</span></div>
+    <div id="d-m3" class="d-line"><span>On</span> <span>someone</span> <span><em>else's</em></span> <span>computer.</span></div>
+  </div>
+  <script>
+    (function () {
+      // A lone gold file pings in the dark, looking for home. Files blink on and drift apart.
+      // Then a core ignites and every file falls into orbit, drawing the NeoCloud rings.
+      const { C, rng, clamp, lerp, seg, easeOut, inOut } = NL;
+      const { tile } = FILM;
+      const cv = document.getElementById("d-cv");
+      const g = cv.getContext("2d");
+      const END = 19.0, B0 = 13.4, S = 11, CX = 960, CY = 540, FLY = 1.6, D2R = Math.PI / 180;
+      const ARC = [[17, 7 * D2R, 78 / 17], [30, 112 * D2R, 150 / 30]];
+      const PINGS = []; // must match tools/sound.py
+      for (let t = 1.6; t < END - 0.05;) { PINGS.push(t); t += t < B0 ? 1.6 : lerp(1.6, 0.22, Math.pow(clamp((t - B0) / (END - B0), 0, 1), 0.7)); }
+      const spin = t => { const s = Math.max(0, t - B0); return [0.28 * s * s, -0.18 * s * s, 0.1 * s * s]; };
+      const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+      function slotAngle(f, ph) { return f.ring === 2 ? f.a + ph[2] : ARC[f.ring][1] + f.a + ph[f.ring]; }
+      function pingAt(t) { let p = 0; for (const q of PINGS) { const a = t - q; if (a >= 0 && a < 0.6) p = Math.max(p, Math.exp(-a * 6)); } return p; }
+      const DOT_A = -48 * D2R; // the dot's place on the outer ring, as in the logo
+      function dotPos(t) {
+        const free = [lerp(760, 880, t / B0), 400 + 14 * Math.sin(t * 0.7)];
+        const k = inOut(seg(t, 13.8, 15.8));
+        if (k <= 0) return free;
+        const ph = spin(t), th = DOT_A + ph[1];
+        const r0 = Math.hypot(free[0] - CX, free[1] - CY), a0 = Math.atan2(free[1] - CY, free[0] - CX);
+        const r = lerp(r0, 30 * S, k), a = th + wrap(a0 - th) * (1 - k) + (1 - k) * 1.0;
+        return [CX + Math.cos(a) * r, CY + Math.sin(a) * r];
+      }
+      function draw(t) {
+        g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
+        g.fillStyle = C.ground; g.fillRect(0, 0, 1920, 1080);
+        const sh = seg(t, END - 0.6, END);
+        if (sh > 0) { const q = rng(Math.floor(t * 30) + 41); g.translate((q() - 0.5) * 14 * sh, (q() - 0.5) * 14 * sh); }
+        const ph = spin(t), ping = pingAt(t);
+        const build = seg(t, B0, END);
+        // Ring guides fade in as the orbit fills.
+        const gd = seg(t, 14.6, 18.5);
+        if (gd > 0) {
+          g.lineCap = "round";
+          ARC.forEach(([r, a0, sp], i) => {
+            g.strokeStyle = `rgba(224,240,224,${0.06 + 0.12 * gd + 0.08 * ping})`; g.lineWidth = 5 * S;
+            g.beginPath(); g.arc(CX, CY, r * S, a0 + ph[i], a0 + ph[i] + sp); g.stroke();
+          });
+        }
+        // The core ignites.
+        const core = seg(t, 13.5, 13.9);
+        if (core > 0) {
+          g.globalAlpha = 1; g.fillStyle = "#ecefe5";
+          g.beginPath(); g.arc(CX, CY, 6 + 8 * build, 0, 6.283); g.fill();
+          const k = seg(t, 13.5, 14.5);
+          if (k < 1) { g.strokeStyle = `rgba(236,239,229,${0.7 * (1 - k)})`; g.lineWidth = 2; g.beginPath(); g.arc(CX, CY, 10 + 300 * easeOut(k), 0, 6.283); g.stroke(); }
+        }
+        // Files.
+        for (const f of window.FILES) {
+          const a = t - f.A; if (a < 0) continue;
+          const x0 = f.x + f.vx * (Math.min(t, f.C) - f.A), y0 = f.y + f.vy * (Math.min(t, f.C) - f.A);
+          let x = x0, y = y0, sz = f.sz, al;
+          if (t < f.C) {
+            al = (a < 0.1 ? 1 : lerp(1, 0.5, easeOut(seg(a, 0.1, 0.8)))) * (0.85 + 0.15 * ping);
+          } else {
+            const e = inOut(seg(t, f.C, f.C + FLY));
+            const r0 = Math.hypot(x0 - CX, y0 - CY), a0 = Math.atan2(y0 - CY, x0 - CX);
+            const th = slotAngle(f, ph), th0 = slotAngle(f, spin(f.C));
+            const r = lerp(r0, f.r * S, e), ang = th + wrap(a0 - th0) * (1 - e) + (1 - e) * 1.1;
+            x = CX + Math.cos(ang) * r; y = CY + Math.sin(ang) * r;
+            sz = lerp(f.sz, 22, e);
+            al = (f.k === "late" ? Math.min(1, (t - f.C) / 0.25) : 1) * lerp(0.5, 1, e) * (0.85 + 0.15 * ping);
+          }
+          g.globalAlpha = al;
+          tile(g, x - sz / 2, y - sz / 2, sz, sz, f.i, t, 0, false);
+          if (a < 0.4 && f.k !== "late") {
+            const k = a / 0.4; g.globalAlpha = (1 - k) * 0.6; g.strokeStyle = f.k === "contract" ? C.gold : "#e0f0e0"; g.lineWidth = 1.5;
+            g.strokeRect(x - sz / 2 - 10 * easeOut(k), y - sz / 2 - 10 * easeOut(k), sz + 20 * easeOut(k), sz + 20 * easeOut(k));
+          }
+        }
+        // The gold file.
+        const on = seg(t, 0.5, 1.5);
+        if (on > 0) {
+          const [x, y] = dotPos(t);
+          const flick = t < 1.5 ? (rng(Math.floor(t * 30) + 5)() > 0.25 ? 1 : 0.35) : 1;
+          const rad = lerp(9, 18, seg(t, 13.8, END)) * (1 + 0.3 * ping);
+          g.globalAlpha = on * flick; g.fillStyle = C.gold;
+          g.beginPath(); g.arc(x, y, rad, 0, 6.283); g.fill();
+          for (const q of PINGS) {
+            const a = t - q; if (a < 0 || a > 1.0) continue;
+            const k = a / 1.0; g.globalAlpha = (1 - k) * 0.5 * on; g.strokeStyle = C.gold; g.lineWidth = 1.5;
+            g.beginPath(); g.arc(x, y, rad + 70 * easeOut(k), 0, 6.283); g.stroke();
+          }
+        }
+        g.globalAlpha = 1;
+      }
+      const P = { t: 0 };
+      const tl = gsap.timeline({ paused: true });
+      tl.to(P, { t: END, duration: END, ease: "none", onUpdate: () => draw(P.t) }, 0);
+      tl.to("#d-m1 span", { opacity: 1, duration: 0.5, stagger: 0.16, ease: "power1.out" }, 2.4);
+      tl.to("#d-m1 span", { opacity: 0, duration: 0.25, ease: "power1.in" }, 5.15);
+      ["#d-w1", "#d-w2", "#d-w3", "#d-w4"].forEach((id, i) => tl.set(id, { opacity: 1 }, 6.2 + i * 0.6));
+      tl.to("#d-m2 span", { opacity: 0, duration: 0.25, ease: "power1.in" }, 9.35);
+      tl.to("#d-m3 span", { opacity: 1, duration: 0.5, stagger: 0.2, ease: "power1.out" }, 10.4);
+      tl.to("#d-m3 span", { opacity: 0, duration: 0.25, ease: "power1.in" }, 13.15);
+      draw(0);
+      window.__timelines["drift"] = tl;
+    })();
+  </script>
+</template>

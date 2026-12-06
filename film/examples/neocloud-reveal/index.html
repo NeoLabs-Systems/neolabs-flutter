@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="assets/gsap.js"></script>
+    <script src="assets/lib.js"></script>
+    <script src="assets/film.js"></script>
+    <script src="assets/files.js"></script>
+    <style>
+      @font-face { font-family: "Fraunces"; font-weight: 560; font-style: normal; src: url("assets/fonts/Fraunces-normal-560.woff2") format("woff2"); }
+      @font-face { font-family: "Fraunces"; font-weight: 420; font-style: italic; src: url("assets/fonts/Fraunces-italic-420.woff2") format("woff2"); }
+      @font-face { font-family: "Geist"; font-weight: 500; src: url("assets/fonts/Geist-normal-500.woff2") format("woff2"); }
+      @font-face { font-family: "Geist Mono"; font-weight: 400; src: url("assets/fonts/GeistMono-normal-400.woff2") format("woff2"); }
+      @font-face { font-family: "Geist Mono"; font-weight: 500; src: url("assets/fonts/GeistMono-normal-500.woff2") format("woff2"); }
+      @font-face { font-family: "NeoLabs Geist"; font-weight: 100 900; src: url("assets/fonts/Geist-Variable.ttf") format("truetype"); }
+      :root {
+        --ground: #0e1511;
+        --ink: #e0f0e0;
+        --gold: #e1b052;
+        --green: #7dbf86;
+        --muted: #828c7c;
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--ground); }
+      #root { position: relative; width: 100%; height: 100%; background: var(--ground); overflow: hidden; }
+      .scene { position: absolute; inset: 0; }
+      #grain { position: absolute; inset: 0; z-index: 50; pointer-events: none; mix-blend-mode: overlay; opacity: 0.55; }
+      #vignette { position: absolute; inset: 0; z-index: 49; pointer-events: none;
+        background: radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(0,0,0,0.42) 100%); }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="33" data-width="1920" data-height="1080">
+      <div id="splash" data-composition-id="splash" class="clip scene" data-composition-src="compositions/splash.html" data-start="0" data-duration="2.8" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="drift" data-composition-id="drift" class="clip scene" data-composition-src="compositions/drift.html" data-start="2.8" data-duration="19" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="home" data-composition-id="home" class="clip scene" data-composition-src="compositions/home.html" data-start="21.8" data-duration="1.1" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="orbit" data-composition-id="orbit" class="clip scene" data-composition-src="compositions/orbit.html" data-start="22.9" data-duration="4.6" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="mark" data-composition-id="mark" class="clip scene" data-composition-src="compositions/mark.html" data-start="27.5" data-duration="5.5" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <audio id="score" class="clip" src="assets/audio/score.wav" data-start="0" data-duration="33" data-track-index="2" data-volume="1"></audio>
+      <div id="vignette"></div>
+      <canvas id="grain" width="960" height="540"></canvas>
+    </div>
+    <script>
+      // Animated film grain, seeded per frame.
+      const grain = document.getElementById("grain");
+      const gctx = grain.getContext("2d");
+      const gimg = gctx.createImageData(960, 540);
+      function drawGrain(t) {
+        const r = NL.rng(Math.floor(t * 30) + 1);
+        const d = gimg.data;
+        for (let i = 0; i < d.length; i += 4) {
+          const v = 128 + (r() - 0.5) * 70;
+          d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255;
+        }
+        gctx.putImageData(gimg, 0, 0);
+      }
+      const G = { t: 0 };
+      const tl = gsap.timeline({ paused: true });
+      tl.to(G, { t: 33, duration: 33, ease: "none", onUpdate: () => drawGrain(G.t) }, 0);
+      drawGrain(0);
+      window.__timelines["main"] = tl;
+    </script>
+  </body>
+</html>

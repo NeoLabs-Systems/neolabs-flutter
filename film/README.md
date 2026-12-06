@@ -164,7 +164,7 @@ Keep in every film:
 
 ## Reveals
 
-A reveal is the second film type: it is the trailer's teaser, not a second trailer. It builds tension for about 20 s, then shows the product in one hit. The reference is [`examples/neoeos-reveal`](examples/neoeos-reveal) ("Listening", 33 s).
+A reveal is the second film type: it is the trailer's teaser, not a second trailer. It builds tension for about 20 s, then shows the product in one hit. The reference is [`examples/neoeos-reveal`](examples/neoeos-reveal) ("Listening", 33 s). [`examples/neocloud-reveal`](examples/neocloud-reveal) ("Gravity") runs the same shape with different material: file tiles instead of signals, and an orbit instead of a globe.
 
 **Shape**
 
@@ -222,4 +222,5 @@ cp examples/neoeos-signal-lost/assets/gsap.js <name>/assets/
 | `kit/` | Starting files: `index.html` (fonts, grain, vignette, splash host, score slot), `compositions/splash.html` (the NeoLabs splash), `lib.js` (seeded random, eases, timing helpers), `sound.py` (instruments, the splash cues and a cue-sheet skeleton) |
 | `examples/neoagent-film/`, `examples/neorouter-film/`, `examples/neocloud-film/` | Three more films on the same playbook, each with its own case, material and score: "03:07" (the agent works the night, rings for approval), "Unbroken" (a token stream that never stops while providers fail), "Midnight" (your own cloud storage, then a contract signed by three people through links before a deadline, sealed and saved next to the original). Each has STORYLINES, SPEC and REVIEW |
 | `examples/neoeos-reveal/` | The NeoEOS reveal "Listening" (33 s): one gold dot in the dark, three lines, signals drawing the globe, a dead cut, the hit, the globe shrinking into the logo. `tools/blips.py` bakes the shared signal schedule |
+| `examples/neocloud-reveal/` | The NeoCloud reveal "Gravity" (33 s): a lone gold file pings in the dark, files drift apart, then every file falls into orbit and draws the logo's rings; "Bring them home."; the orbit shrinks into the mark. `tools/files.py` bakes the shared tile schedule and the logo slots |
 | `examples/neoeos-signal-lost/` | The full NeoEOS trailer source: scenes, map data baker, score generator, storylines, spec and review. Renders are not kept here; run `python3 tools/sound.py`, `loudnorm` and `npx hyperframes render` to rebuild. `tools/geo.cjs` bakes the map data from the NeoEOS repo's Natural Earth files; the baked `assets/*.js` are included |
