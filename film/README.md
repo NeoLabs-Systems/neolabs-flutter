@@ -162,6 +162,33 @@ Keep in every film:
 - the product keeps working
 - the shape that becomes the logo
 
+## Reveals
+
+A reveal is the second film type: it is the trailer's teaser, not a second trailer. It builds tension for about 20 s, then shows the product in one hit. The reference is [`examples/neoeos-reveal`](examples/neoeos-reveal) ("Listening", 33 s).
+
+**Shape**
+
+| Beat | Time | What |
+|---|---|---|
+| Splash | 0–2.8 s | The NeoLabs splash, unchanged |
+| Void | 2.8–5 s | Black and one element that belongs to the logo (NeoEOS: the gold dot), beating like a heart |
+| Three lines | 5–16 s | Each line alone on screen, words fading up in place. Line 1 is a fact about the world, line 2 is concrete nouns, and each noun sets off a small visual of its kind. Line 3 names the loss |
+| Build | 16–22 s | Small signals multiply on an accelerating curve until they draw the product's shape. The shape is never shown directly. A light finds its edge, the heartbeat speeds up, a riser climbs, and the last 0.6 s shudders |
+| Dead cut | ~1 s | Black and digital silence, with two words ("Until now.") |
+| Hit | ~4.5 s | Everything at once: a flash, a shake, a shock ring. The product turns, then shrinks into the logo's place |
+| Mark | 5.5 s | The logo assembles around the element that was there from the start. The wordmark and tagline follow, then a 3 s hold |
+
+**Rules**
+- Withhold. Show no product UI and no logo before the hit, and no more than one line on screen at a time.
+- Thread one logo element through the whole film. It starts the void, lights the build, and lands exactly where it sits in the logo.
+- Sound:
+  - Room tone, plus a lub-dub heartbeat that speeds from 1.5 s to 0.25 s apart.
+  - One tick per visible signal, panned by position.
+  - Duck the tension about 6 dB under the hit.
+  - The riser cuts dead into 0.5–1.1 s of true silence, then a braam plus an impact lands.
+  - A smaller hit lands on the mark, and the chord rings out.
+- Share the signal schedule between picture and sound. `tools/blips.py` writes one seeded list that both the scene and `sound.py` read, so every tick lands on a blip.
+
 ## Honesty
 
 A trailer can invent the **case**: the tanker, the counts and the times are illustrative. It never invents **product capability or UI**. Labels, statuses and flows are the real ones. Never show a real organization's data or a real incident as if NeoLabs found it. Note what is invented in the project's `REVIEW.md`.
@@ -194,4 +221,5 @@ cp examples/neoeos-signal-lost/assets/gsap.js <name>/assets/
 |---|---|
 | `kit/` | Starting files: `index.html` (fonts, grain, vignette, splash host, score slot), `compositions/splash.html` (the NeoLabs splash), `lib.js` (seeded random, eases, timing helpers), `sound.py` (instruments, the splash cues and a cue-sheet skeleton) |
 | `examples/neoagent-film/`, `examples/neorouter-film/`, `examples/neocloud-film/` | Three more films on the same playbook, each with its own case, material and score: "03:07" (the agent works the night, rings for approval), "Unbroken" (a token stream that never stops while providers fail), "Midnight" (your own cloud storage, then a contract signed by three people through links before a deadline, sealed and saved next to the original). Each has STORYLINES, SPEC and REVIEW |
+| `examples/neoeos-reveal/` | The NeoEOS reveal "Listening" (33 s): one gold dot in the dark, three lines, signals drawing the globe, a dead cut, the hit, the globe shrinking into the logo. `tools/blips.py` bakes the shared signal schedule |
 | `examples/neoeos-signal-lost/` | The full NeoEOS trailer source: scenes, map data baker, score generator, storylines, spec and review. Renders are not kept here; run `python3 tools/sound.py`, `loudnorm` and `npx hyperframes render` to rebuild. `tools/geo.cjs` bakes the map data from the NeoEOS repo's Natural Earth files; the baked `assets/*.js` are included |

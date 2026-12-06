@@ -1,0 +1,19 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #0b100d; overflow: hidden; }
+    #u-line { position: absolute; left: 0; right: 0; top: 486px; text-align: center; font-family: "Fraunces"; font-style: italic; font-weight: 420;
+      font-size: 96px; line-height: 1.1; letter-spacing: -0.02em; color: #e0f0e0; opacity: 0; }
+  </style>
+  <div id="root" data-composition-id="until" data-width="1920" data-height="1080">
+    <div id="u-line">Until now.</div>
+  </div>
+  <script>
+    (function () {
+      // The riser has cut dead. Black and silence; one line; the hit lands on it.
+      const tl = gsap.timeline({ paused: true });
+      tl.set("#u-line", { opacity: 0 }, 0);
+      tl.to("#u-line", { opacity: 1, duration: 0.18, ease: "power1.out" }, 0.25);
+      window.__timelines["until"] = tl;
+    })();
+  </script>
+</template>

@@ -1,0 +1,60 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #0e1511; overflow: hidden; }
+    #r-cv { position: absolute; inset: 0; width: 100%; height: 100%; }
+    #r-flash { position: absolute; inset: 0; background: #e0f0e0; opacity: 0; }
+  </style>
+  <div id="root" data-composition-id="reveal" data-width="1920" data-height="1080">
+    <canvas id="r-cv" width="1920" height="1080"></canvas>
+    <div id="r-flash"></div>
+  </div>
+  <script>
+    (function () {
+      // The hit: the whole planet at once, turning, watches pinging; then it shrinks into the
+      // logo's place with the gold dot riding at the logo's offset (1.04 R right, 1.08 R up).
+      const { C, rng, lerp, seg, easeOut, expoOut, inOut, ortho, drawGlobe } = EOS;
+      const cv = document.getElementById("r-cv");
+      const g = cv.getContext("2d");
+      const r = rng(55);
+      const watches = [[56.3, 26.4], [32.5, 29.9], [43.4, 12.6], [103.8, 1.3], [121.5, 25], [-5.6, 36], [30, 46], [36.2, 33.5], [12.5, 55.5],
+        [29, 41], [-80, 25.8], [44.4, 33.3], [34.8, 31.5], [-66, 10.5], [69.3, 34.5], [24.9, 60.2], [2.3, 6.4], [-43, -22.9], [18.4, -33.9], [77.2, 28.6]]
+        .map(p => ({ p, d: r() * 1.2 }));
+      const END = { cx: 721.4, cy: 507.2, R: 45 };
+      function draw(t) {
+        g.globalAlpha = 1; g.fillStyle = C.ground; g.fillRect(0, 0, 1920, 1080);
+        const shrink = inOut(seg(t, 2.6, 4.55));
+        const R = lerp(lerp(470, 430, expoOut(seg(t, 0, 1.2))), END.R, shrink);
+        const cx = lerp(960, END.cx, shrink), cy = lerp(590, END.cy, shrink);
+        const sk = seg(t, 0, 0.2) < 1 ? (1 - seg(t, 0, 0.2)) : 0;
+        const q = rng(Math.floor(t * 30) + 9);
+        const ox = (q() - 0.5) * 16 * sk, oy = (q() - 0.5) * 16 * sk;
+        const v = { lon0: lerp(25, 62, inOut(seg(t, 0, 4.4))), lat0: lerp(18, 22, inOut(seg(t, 0, 4.4))), R, cx: cx + ox, cy: cy + oy, t: 4 + t,
+          land: 1, air: 1 - shrink, sea: 1 - shrink, rail: 1 - shrink };
+        drawGlobe(g, v);
+        // Shock ring off the limb.
+        const sr = seg(t, 0, 0.9);
+        if (sr < 1) { g.strokeStyle = `rgba(224,240,224,${0.5 * (1 - sr)})`; g.lineWidth = 2; g.beginPath(); g.arc(v.cx, v.cy, R * (1 + 0.7 * easeOut(sr)), 0, 6.283); g.stroke(); }
+        // Watches ping.
+        watches.forEach(w => {
+          const k = seg(t, 0.8 + w.d, 1.25 + w.d);
+          if (k <= 0 || shrink > 0.5) return;
+          const [x, y, z] = ortho(w.p[0], w.p[1], v); if (z <= 0.12) return;
+          g.globalAlpha = 1 - shrink * 2; g.fillStyle = C.gold; g.fillRect(x - 4, y - 4, 8, 8);
+          g.strokeStyle = `rgba(225,176,82,${1 - k})`; g.lineWidth = 2;
+          g.beginPath(); g.arc(x, y, 6 + k * 46, 0, 6.283); g.stroke();
+          g.globalAlpha = 1;
+        });
+        // The gold dot.
+        g.fillStyle = C.gold;
+        g.beginPath(); g.arc(v.cx + 1.04 * R, v.cy - 1.08 * R, lerp(10, 11.2, shrink), 0, 6.283); g.fill();
+      }
+      const P = { t: 0 };
+      const tl = gsap.timeline({ paused: true });
+      tl.to(P, { t: 4.6, duration: 4.6, ease: "none", onUpdate: () => draw(P.t) }, 0);
+      tl.set("#r-flash", { opacity: 0.5 }, 0);
+      tl.set("#r-flash", { opacity: 0 }, 0.067);
+      draw(0);
+      window.__timelines["reveal"] = tl;
+    })();
+  </script>
+</template>

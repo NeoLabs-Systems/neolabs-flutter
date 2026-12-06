@@ -1,0 +1,165 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #0e1511; overflow: hidden; }
+    #l-cv { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .l-line { position: absolute; left: 0; right: 0; top: 560px; text-align: center; font-family: "Fraunces"; font-weight: 560; font-size: 84px;
+      line-height: 1.1; letter-spacing: -0.02em; color: #e0f0e0; }
+    .l-line span { opacity: 0; }
+    .l-line em { font-style: italic; font-weight: 420; color: #aeb7a6; }
+    #l-m2 { font-family: "Geist Mono"; font-weight: 500; font-size: 40px; letter-spacing: 0.14em; top: 584px; text-transform: uppercase; }
+    #l-m2 span { margin: 0 0.5em; }
+  </style>
+  <div id="root" data-composition-id="listen" data-width="1920" data-height="1080">
+    <canvas id="l-cv" width="1920" height="1080"></canvas>
+    <div id="l-m1" class="l-line"><span>The</span> <span>planet</span> <span>never</span> <span>stops</span> <span>talking.</span></div>
+    <div id="l-m2" class="l-line"><span id="l-w1" style="color:#7dbf86">Ships.</span><span id="l-w2">Flights.</span><span id="l-w3" style="color:#e1b052">Trains.</span><span id="l-w4">Tremors.</span></div>
+    <div id="l-m3" class="l-line"><span>Most</span> <span>of</span> <span>it</span> <span>goes</span> <span><em>unheard.</em></span></div>
+  </div>
+  <script>
+    (function () {
+      // Black, one gold dot beating like a heart, signals blinking on an invisible sphere.
+      // The blips multiply until the sphere is drawn by signals alone; the dot is the light
+      // that finds its rim. Everything is a function of t (scene seconds).
+      const { C, rng, clamp, lerp, seg, easeOut, inOut, gc, TRAFFIC } = EOS;
+      const D2R = Math.PI / 180;
+      const cv = document.getElementById("l-cv");
+      const g = cv.getContext("2d");
+      const END = 19.0, B0 = 13.4, BLEN = END - B0, K = 0.77, EK = Math.exp(K * BLEN) - 1;
+      const BEATS = []; // must match tools/sound.py
+      for (let t = 1.6; t < END - 0.05;) { BEATS.push(t); t += t < B0 ? 1.5 : lerp(1.5, 0.25, Math.pow(clamp((t - B0) / BLEN, 0, 1), 0.7)); }
+      const view = t => ({ lon0: -15 + 40 * t / END, lat0: 18 });
+      function frame(t) {
+        const b = inOut(seg(t, B0, END));
+        return { R: lerp(390, 440, b), cx: 960, cy: lerp(560, 600, b) };
+      }
+      function proj(lo, la, t, f) {
+        const v = view(t);
+        const l = (lo - v.lon0) * D2R, p = la * D2R, p0 = v.lat0 * D2R, cp = Math.cos(p);
+        const x = cp * Math.sin(l), y = Math.cos(p0) * Math.sin(p) - Math.sin(p0) * cp * Math.cos(l);
+        const z = Math.sin(p0) * Math.sin(p) + Math.cos(p0) * cp * Math.cos(l);
+        return [f.cx + f.R * x, f.cy - f.R * y, z, x, -y];
+      }
+      // Build-phase points: the world's traffic, each switched on at a seeded moment.
+      const r = rng(31);
+      const PTS = [];
+      TRAFFIC.ships.forEach(s => PTS.push({ k: "ship", lo: s.lo, la: s.la, h: s.h, u: r() }));
+      TRAFFIC.flights.forEach(fl => { const p = gc(fl.a, fl.b, fl.f), q = gc(fl.a, fl.b, Math.max(0, fl.f - 0.05)); PTS.push({ k: "air", lo: p[0], la: p[1], q, u: r() }); });
+      TRAFFIC.trains.forEach(s => PTS.push({ k: "rail", lo: s.lo, la: s.la, u: r() }));
+      PTS.forEach(p => { p.T = B0 + Math.log(1 + p.u * EK) / K; });
+      const COL = { ship: C.green, air: "#ecefe5", rail: C.gold, quake: "#ecefe5" };
+      const LIGHT = (() => { const v = [0.62, -0.64, -0.46]; const n = Math.hypot(...v); return v.map(c => c / n); })();
+
+      function pulseAt(t) { // 0..1 kick on each heartbeat
+        let p = 0;
+        for (const bt of BEATS) { const a = t - bt; if (a >= 0 && a < 0.6) p = Math.max(p, Math.exp(-a * 7)); }
+        return p;
+      }
+      function glyph(k, x, y, h, a, s) {
+        g.globalAlpha = a; g.fillStyle = COL[k];
+        if (k === "ship") {
+          g.save(); g.translate(x, y); g.rotate(h);
+          g.beginPath(); g.moveTo(9 * s, 0); g.lineTo(-6.3 * s, 5 * s); g.lineTo(-3.2 * s, 0); g.lineTo(-6.3 * s, -5 * s); g.closePath(); g.fill();
+          g.restore();
+        } else if (k === "rail") g.fillRect(x - 2.2 * s, y - 2.2 * s, 4.4 * s, 4.4 * s);
+        else g.fillRect(x - 1.6 * s, y - 1.6 * s, 3.2 * s, 3.2 * s);
+      }
+      function draw(t) {
+        g.globalAlpha = 1; g.fillStyle = C.ground; g.fillRect(0, 0, 1920, 1080);
+        const f = frame(t);
+        const pulse = pulseAt(t);
+        // Shudder in the last 0.6 s.
+        const sh = seg(t, END - 0.6, END);
+        g.save();
+        if (sh > 0) { const q = rng(Math.floor(t * 30) + 77); g.translate((q() - 0.5) * 14 * sh, (q() - 0.5) * 14 * sh); }
+        // Sparse blips.
+        for (const bl of window.BLIPS) {
+          const a = t - bl.t; if (a < 0) break;
+          const [x, y, z] = proj(bl.lo, bl.la, t, f); if (z <= 0.05) continue;
+          const rest = 0.32 + 0.25 * pulse;
+          const al = (a < 0.08 ? 1 : lerp(1, rest, easeOut(seg(a, 0.08, 0.7)))) * (0.4 + 0.6 * z);
+          if (bl.k === "quake") {
+            const k = seg(a, 0, 1.4);
+            g.strokeStyle = `rgba(236,239,229,${(1 - k) * 0.8})`; g.lineWidth = 2;
+            g.beginPath(); g.arc(x, y, 4 + 56 * easeOut(k), 0, 6.283); g.stroke();
+            glyph("quake", x, y, 0, al, 1.2);
+          } else {
+            if (bl.k === "air") { // short trail
+              g.globalAlpha = al * 0.4; g.strokeStyle = "#ecefe5"; g.lineWidth = 1;
+              g.beginPath(); g.moveTo(x, y); g.lineTo(x - Math.cos(bl.h) * 40, y - Math.sin(bl.h) * 40); g.stroke();
+            }
+            glyph(bl.k, x, y, bl.h, al, 1);
+          }
+          if (a < 0.4) { // birth ring
+            const k = a / 0.4; g.globalAlpha = (1 - k) * 0.7; g.strokeStyle = COL[bl.k]; g.lineWidth = 1.5;
+            g.beginPath(); g.arc(x, y, 4 + 16 * easeOut(k), 0, 6.283); g.stroke();
+          }
+        }
+        // Build: the planet's traffic switches on.
+        if (t > B0) {
+          const lit = 0.55 + 0.35 * pulse;
+          for (const p of PTS) {
+            const a = t - p.T; if (a < 0) continue;
+            const [x, y, z] = proj(p.lo, p.la, t, f); if (z <= 0.04) continue;
+            const al = (a < 0.1 ? 1 : lit) * (0.3 + 0.7 * z);
+            if (p.k === "air") {
+              const [qx, qy, qz] = proj(p.q[0], p.q[1], t, f);
+              if (qz > 0.04) { g.globalAlpha = al * 0.35; g.strokeStyle = "#ecefe5"; g.lineWidth = 1; g.beginPath(); g.moveTo(qx, qy); g.lineTo(x, y); g.stroke(); }
+              glyph("air", x, y, 0, al, 0.9);
+            } else if (p.k === "ship") { g.globalAlpha = al; g.fillStyle = C.green; g.fillRect(x - 1.3, y - 1.3, 2.6, 2.6); }
+            else glyph("rail", x, y, 0, al, 0.75);
+          }
+        }
+        // Rim light: the dot's light catches the far edge of the sphere, and the land along it.
+        const rim = seg(t, 15.6, 18.6);
+        if (rim > 0) {
+          const ds = 1.7;
+          for (const [lo, la] of window.LAND_DOTS) {
+            const [x, y, z, nx, ny] = proj(lo, la, t, f); if (z <= 0) continue;
+            const l = nx * LIGHT[0] + ny * LIGHT[1] + z * LIGHT[2];
+            const k = clamp((l + 0.12) / 0.5, 0, 1); if (k <= 0) continue;
+            g.globalAlpha = Math.pow(k, 1.6) * rim * (0.75 + 0.25 * pulse);
+            g.fillStyle = "#aeb7a6"; g.fillRect(x - ds / 2, y - ds / 2, ds, ds);
+          }
+          const th0 = Math.atan2(LIGHT[1], LIGHT[0]);
+          const span = lerp(0.15, 1.35, easeOut(rim));
+          g.lineWidth = lerp(1.5, 3, rim);
+          for (let i = -40; i < 40; i++) {
+            const a0 = th0 + (i / 40) * span, a1 = th0 + ((i + 1) / 40) * span;
+            const w = Math.pow(Math.cos(((i + 0.5) / 40) * Math.PI / 2), 2);
+            g.globalAlpha = w * rim * (0.8 + 0.2 * pulse);
+            g.strokeStyle = i > -8 && i < 8 ? "#f0e2bf" : "#e0f0e0";
+            g.beginPath(); g.arc(f.cx, f.cy, f.R, a0, a1); g.stroke();
+          }
+        }
+        // The gold dot: fades in, beats, drifts to the sphere's upper right (the logo's place for it).
+        const on = seg(t, 0.5, 1.5);
+        if (on > 0) {
+          const flick = t < 1.5 ? (rng(Math.floor(t * 30) + 3)() > 0.25 ? 1 : 0.35) : 1;
+          const d = inOut(seg(t, B0, 16.6));
+          const x = lerp(960, f.cx + 1.04 * f.R, d), y = lerp(430, f.cy - 1.08 * f.R, d);
+          const rad = lerp(7, 10, d) * (1 + 0.35 * pulse);
+          g.globalAlpha = on * flick; g.fillStyle = C.gold;
+          g.beginPath(); g.arc(x, y, rad, 0, 6.283); g.fill();
+          for (const bt of BEATS) { // one ring per beat
+            const a = t - bt; if (a < 0 || a > 0.9) continue;
+            const k = a / 0.9; g.globalAlpha = (1 - k) * 0.55 * on; g.strokeStyle = C.gold; g.lineWidth = 1.5;
+            g.beginPath(); g.arc(x, y, rad + 50 * easeOut(k), 0, 6.283); g.stroke();
+          }
+        }
+        g.restore(); g.globalAlpha = 1;
+      }
+      const P = { t: 0 };
+      const tl = gsap.timeline({ paused: true });
+      tl.to(P, { t: END, duration: END, ease: "none", onUpdate: () => draw(P.t) }, 0);
+      // Lines: words come up in place, one after another; each line leaves in 0.25 s.
+      tl.to("#l-m1 span", { opacity: 1, duration: 0.5, stagger: 0.16, ease: "power1.out" }, 2.4);
+      tl.to("#l-m1 span", { opacity: 0, duration: 0.25, ease: "power1.in" }, 5.15);
+      ["#l-w1", "#l-w2", "#l-w3", "#l-w4"].forEach((id, i) => tl.set(id, { opacity: 1 }, 6.2 + i * 0.6));
+      tl.to("#l-m2 span", { opacity: 0, duration: 0.25, ease: "power1.in" }, 9.35);
+      tl.to("#l-m3 span", { opacity: 1, duration: 0.5, stagger: 0.2, ease: "power1.out" }, 10.4);
+      tl.to("#l-m3 span", { opacity: 0, duration: 0.25, ease: "power1.in" }, 13.15);
+      draw(0);
+      window.__timelines["listen"] = tl;
+    })();
+  </script>
+</template>
