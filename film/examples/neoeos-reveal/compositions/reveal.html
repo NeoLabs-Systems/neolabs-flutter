@@ -12,7 +12,7 @@
     (function () {
       // The hit: the whole planet at once, turning, watches pinging; then it shrinks into the
       // logo's place with the gold dot riding at the logo's offset (1.04 R right, 1.08 R up).
-      const { C, rng, lerp, seg, easeOut, expoOut, inOut, ortho, drawGlobe } = EOS;
+      const { C, rng, lerp, seg, easeOut, expoOut, inOut, ortho, drawGlobe, drawMark } = EOS;
       const cv = document.getElementById("r-cv");
       const g = cv.getContext("2d");
       const r = rng(55);
@@ -29,8 +29,11 @@
         const q = rng(Math.floor(t * 30) + 9);
         const ox = (q() - 0.5) * 16 * sk, oy = (q() - 0.5) * 16 * sk;
         const v = { lon0: lerp(25, 62, inOut(seg(t, 0, 4.4))), lat0: lerp(18, 22, inOut(seg(t, 0, 4.4))), R, cx: cx + ox, cy: cy + oy, t: 4 + t,
-          land: 1, air: 1 - shrink, sea: 1 - shrink, rail: 1 - shrink };
+          land: 1 - seg(t, 3.6, 4.4), air: 1 - shrink, sea: 1 - shrink, rail: 1 - shrink };
         drawGlobe(g, v);
+        // The globe becomes the mark: its land fades while the halftone dots come up.
+        const mk = seg(t, 3.6, 4.4);
+        if (mk > 0) drawMark(g, v.cx, v.cy, R, mk);
         // Shock ring off the limb.
         const sr = seg(t, 0, 0.9);
         if (sr < 1) { g.strokeStyle = `rgba(224,240,224,${0.5 * (1 - sr)})`; g.lineWidth = 2; g.beginPath(); g.arc(v.cx, v.cy, R * (1 + 0.7 * easeOut(sr)), 0, 6.283); g.stroke(); }

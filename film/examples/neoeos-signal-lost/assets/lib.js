@@ -180,7 +180,33 @@
     g.restore();
   }
 
+
+  // The NeoEOS mark's halftone dots (design/logo/build.py): [x, y, r] in the 100-unit box.
+  function markDots() {
+    const L = [0.62, -0.64, 0.46], n = Math.hypot(...L), t = 18 * D2R, out = [];
+    for (let lat = -88 + 5; lat <= 88; lat += 11) {
+      const p = lat * D2R, m = Math.max(1, Math.round(34 * Math.cos(p)));
+      for (let k = 0; k < m; k++) {
+        const l = (k * 360 / m + lat * 1.7) * D2R;
+        const x = Math.cos(p) * Math.sin(l);
+        const y = Math.cos(t) * Math.sin(p) - Math.sin(t) * Math.cos(p) * Math.cos(l);
+        const z = Math.sin(t) * Math.sin(p) + Math.cos(t) * Math.cos(p) * Math.cos(l);
+        if (z <= 0.06) continue;
+        const lit = Math.max(0, (x * L[0] - y * L[1] + z * L[2]) / n);
+        out.push([48 + 25 * x, 52 - 25 * y, 0.3 + 1.45 * Math.pow(lit, 1.4)]);
+      }
+    }
+    return out;
+  }
+  const MARK = markDots();
+  // Draw the mark's dots for a globe of radius R centred at (cx, cy).
+  function drawMark(g, cx, cy, R, alpha) {
+    const k = R / 25; g.globalAlpha = alpha; g.fillStyle = '#ecefe5';
+    for (const [x, y, r] of MARK) { g.beginPath(); g.arc(cx + (x - 48) * k, cy + (y - 52) * k, r * k, 0, 6.283); g.fill(); }
+    g.globalAlpha = 1;
+  }
+
   function fmt(n) { return Math.round(n).toLocaleString('en-US'); }
 
-  window.EOS = { C, rng, clamp, lerp, seg, easeOut, expoOut, expoIn, inOut, ortho, gc, isLand, TRAFFIC, drawGlobe, ship, sizeCanvas, fmt };
+  window.EOS = { drawMark, C, rng, clamp, lerp, seg, easeOut, expoOut, expoIn, inOut, ortho, gc, isLand, TRAFFIC, drawGlobe, ship, sizeCanvas, fmt };
 })();

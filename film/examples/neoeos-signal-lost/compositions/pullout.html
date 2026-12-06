@@ -8,7 +8,7 @@
   </div>
   <script>
     (function () {
-      const { C, rng, lerp, seg, expoOut, inOut, ortho, drawGlobe } = EOS;
+      const { C, rng, lerp, seg, expoOut, inOut, ortho, drawGlobe, drawMark } = EOS;
       const cv = document.getElementById("p-cv");
       const g = cv.getContext("2d");
       const r = rng(55);
@@ -22,8 +22,10 @@
         const shrink = inOut(seg(t, 0.85, 1.4));
         const R = lerp(lerp(3600, 430, out), END.R, shrink);
         const v = { lon0: lerp(56.3, 30, inOut(seg(t, 0, 1.2))), lat0: lerp(26.4, 22, out), R, cx: lerp(960, END.cx, shrink), cy: lerp(540, END.cy, shrink), t: 8 + t,
-          land: 1, air: 1 - shrink, sea: 1 - shrink, rail: 1 - shrink };
+          land: 1 - seg(t, 1.0, 1.38), air: 1 - shrink, sea: 1 - shrink, rail: 1 - shrink };
         drawGlobe(g, v);
+        const mk = seg(t, 1.0, 1.38);
+        if (mk > 0) drawMark(g, v.cx, v.cy, R, mk);
         watches.forEach(w => {
           const k = seg(t, 0.3 + w.d, 0.65 + w.d);
           if (k <= 0 || shrink > 0.6) return;
