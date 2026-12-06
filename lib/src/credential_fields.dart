@@ -125,7 +125,12 @@ class NeoCredentialFields extends StatelessWidget {
               obscureText: obscurePassword,
               autocorrect: false,
               enableSuggestions: false,
-              autofillHints: const [AutofillHints.newPassword],
+              // Omit autofillHints on confirm-password: Flutter Web uses the
+              // hint as the DOM input's id/name, so repeating newPassword here
+              // creates duplicate id="new-password" inputs in the same <form>,
+              // causing browser autofill and password managers to collide and
+              // block typing in the confirmation field.
+              autofillHints: null,
               textInputAction: TextInputAction.done,
               onChanged: (_) => onChanged(NeoCredentialField.confirmPassword),
               onSubmitted: (_) => onSubmit(),

@@ -56,12 +56,18 @@ void main() {
       await tester.enterText(find.byType(TextField).first, 'alice');
       expect(edits, contains(NeoCredentialField.username));
       await tester.pumpWidget(form(true));
-      expect(find.byType(TextField), findsNWidgets(4));
+      final fields = find.byType(TextField);
+      expect(fields, findsNWidgets(4));
       expect(find.text('alice'), findsOneWidget);
       expect(find.text('Strength'), findsOneWidget);
       expect(find.text('Forgot'), findsNothing);
+      final confirmField = tester.widget<TextField>(fields.last);
+      expect(confirmField.autofillHints, isNull);
+      await tester.enterText(fields.last, 'secret123');
+      expect(controllers[3].text, 'secret123');
+      expect(edits, contains(NeoCredentialField.confirmPassword));
       await tester.testTextInput.receiveAction(TextInputAction.done);
-      expect(submissions, 0);
+      expect(submissions, 1);
     },
   );
 }
