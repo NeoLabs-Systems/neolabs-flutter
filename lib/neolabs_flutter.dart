@@ -27,3 +27,4 @@ export 'src/webauthn_client.dart';
 export 'src/page_reload.dart';
 export 'src/password_strength.dart';
 export 'src/pairing_link.dart';
+export 'src/sensitive_blur.dart';

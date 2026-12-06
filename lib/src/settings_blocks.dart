@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'palette.dart';
+import 'sensitive_blur.dart';
 import 'theme.dart';
 
 /// The building blocks of settings and admin pages: a heading over rows that
@@ -170,6 +171,9 @@ class NeoSettingsRow extends StatelessWidget {
     this.fillControl = false,
     this.tag,
     this.enabled = true,
+    this.blurLabel = false,
+    this.blurDescription = false,
+    this.blurControl = false,
   });
 
   final NeoLabsPalette palette;
@@ -185,9 +189,30 @@ class NeoSettingsRow extends StatelessWidget {
   /// Short qualifier next to the label, such as "This device".
   final String? tag;
   final bool enabled;
+  final bool blurLabel;
+  final bool blurDescription;
+  final bool blurControl;
 
   @override
   Widget build(BuildContext context) {
+    final labelText = Text(
+      label,
+      style: TextStyle(
+        fontSize: 14.5,
+        fontWeight: FontWeight.w600,
+        color: palette.textPrimary,
+      ),
+    );
+    final descriptionText = description == null
+        ? null
+        : Text(
+            description!,
+            style: TextStyle(
+              fontSize: 13,
+              color: palette.textSecondary,
+              height: 1.45,
+            ),
+          );
     final text = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -196,27 +221,13 @@ class NeoSettingsRow extends StatelessWidget {
           runSpacing: 4,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: <Widget>[
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 14.5,
-                fontWeight: FontWeight.w600,
-                color: palette.textPrimary,
-              ),
-            ),
+            NeoSensitiveBlur(enabled: blurLabel, child: labelText),
             if (tag != null) _Tag(palette: palette, label: tag!),
           ],
         ),
-        if (description != null) ...<Widget>[
+        if (descriptionText != null) ...<Widget>[
           const SizedBox(height: 4),
-          Text(
-            description!,
-            style: TextStyle(
-              fontSize: 13,
-              color: palette.textSecondary,
-              height: 1.45,
-            ),
-          ),
+          NeoSensitiveBlur(enabled: blurDescription, child: descriptionText),
         ],
       ],
     );
@@ -224,8 +235,11 @@ class NeoSettingsRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final control = this.control;
-          if (control == null) return text;
+          final rawControl = this.control;
+          if (rawControl == null) return text;
+          final control = blurControl
+              ? NeoSensitiveBlur(child: rawControl)
+              : rawControl;
           if (constraints.maxWidth < 560) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

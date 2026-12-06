@@ -95,6 +95,7 @@ class NeoSessionsGroup extends StatefulWidget {
     required this.describeError,
     this.description,
     this.confirmSignOutEverywhere,
+    this.blurSensitive = true,
   });
 
   final NeoLabsPalette palette;
@@ -110,6 +111,9 @@ class NeoSessionsGroup extends StatefulWidget {
 
   /// Asked before signing out everywhere; runs at once when null.
   final Future<bool> Function()? confirmSignOutEverywhere;
+
+  /// Blurs session details that typically contain IP addresses until hovered.
+  final bool blurSensitive;
 
   @override
   State<NeoSessionsGroup> createState() => _NeoSessionsGroupState();
@@ -148,6 +152,12 @@ class _NeoSessionsGroupState extends State<NeoSessionsGroup> {
             palette: p,
             label: widget.label(s),
             description: widget.description?.call(s),
+            blurLabel:
+                widget.blurSensitive &&
+                s.ipAddress != null &&
+                s.ipAddress!.isNotEmpty &&
+                widget.label(s).contains(s.ipAddress!),
+            blurDescription: widget.blurSensitive,
             tag: s.current ? t.currentTag : null,
             control: s.current
                 ? null
