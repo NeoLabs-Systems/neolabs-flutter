@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../palette.dart';
 import '../theme.dart';
+import 'assistant_elements.dart';
 import 'assistant_model.dart';
 
 /// Chat building blocks shared by NeoLabs apps (from NeoAgent's chat).
@@ -457,10 +458,18 @@ class NeoApprovalCard extends StatelessWidget {
     required this.denyLabel,
     required this.onAllow,
     required this.onDeny,
+    this.rows = const <NeoAssistantFact>[],
+    this.danger = false,
   });
 
   final String lead;
   final String action;
+
+  /// The exact settings the change applies.
+  final List<NeoAssistantFact> rows;
+
+  /// A change that cannot be undone: tinted with the danger colour.
+  final bool danger;
   final String allowLabel;
   final String denyLabel;
   final VoidCallback onAllow;
@@ -469,12 +478,13 @@ class NeoApprovalCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = paletteOf(context);
+    final tone = danger ? p.danger : p.accent;
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: p.accent.withValues(alpha: 0.10),
+        color: tone.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(NeoRadius.card),
-        border: Border.all(color: p.accent.withValues(alpha: 0.32)),
+        border: Border.all(color: tone.withValues(alpha: 0.32)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -482,18 +492,20 @@ class NeoApprovalCard extends StatelessWidget {
           Row(
             children: <Widget>[
               NeoPulseHalo(
-                color: p.accent,
+                color: tone,
                 child: Container(
                   width: 26,
                   height: 26,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: p.accent.withValues(alpha: 0.12),
+                    color: tone.withValues(alpha: 0.12),
                   ),
                   child: Icon(
-                    Icons.security_outlined,
+                    danger
+                        ? Icons.warning_amber_rounded
+                        : Icons.security_outlined,
                     size: 14,
-                    color: p.accent,
+                    color: tone,
                   ),
                 ),
               ),
@@ -508,7 +520,7 @@ class NeoApprovalCard extends StatelessWidget {
                       ),
                       TextSpan(
                         text: action,
-                        style: TextStyle(color: p.accent),
+                        style: TextStyle(color: tone),
                       ),
                     ],
                   ),
@@ -521,6 +533,49 @@ class NeoApprovalCard extends StatelessWidget {
               ),
             ],
           ),
+          if (rows.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 8),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 180),
+              child: SingleChildScrollView(
+                child: Column(
+                  children: <Widget>[
+                    for (final row in rows)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Expanded(
+                              flex: 2,
+                              child: Text(
+                                row.label,
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  color: p.textMuted,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              flex: 3,
+                              child: Text(
+                                row.value,
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: p.textPrimary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: 10),
           Row(
             children: <Widget>[
@@ -543,8 +598,8 @@ class NeoApprovalCard extends StatelessWidget {
                 child: FilledButton(
                   onPressed: onAllow,
                   style: FilledButton.styleFrom(
-                    backgroundColor: p.accent,
-                    foregroundColor: p.onAccent,
+                    backgroundColor: tone,
+                    foregroundColor: danger ? Colors.white : p.onAccent,
                     minimumSize: const Size.fromHeight(40),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(NeoRadius.control),

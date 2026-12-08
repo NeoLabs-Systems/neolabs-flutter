@@ -15,7 +15,6 @@ NeoAssistantStrings _strings() => NeoAssistantStrings(
   launcherTooltip: 'Open setup help',
   closeLabel: 'Close',
   newChat: 'New chat',
-  minimise: 'Minimise',
   thinking: 'Thinking',
   stepsCount: (n) => '$n steps',
   waitingForOk: 'Waiting for your OK:',

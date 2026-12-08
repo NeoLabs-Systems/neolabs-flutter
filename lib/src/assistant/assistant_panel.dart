@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../palette.dart';
 import '../theme.dart';
+import 'assistant_elements.dart';
 import 'assistant_model.dart';
 import 'assistant_parts.dart';
 
@@ -40,6 +41,7 @@ class NeoAssistantHost extends StatelessWidget {
     this.timeFormatter = _defaultTime,
     this.trailingStatus,
     this.enabled = true,
+    this.onLink,
   });
 
   final Widget child;
@@ -51,6 +53,9 @@ class NeoAssistantHost extends StatelessWidget {
   final String Function(DateTime time) timeFormatter;
   final Widget? trailingStatus;
   final bool enabled;
+
+  /// Opens an in-app destination from a link element.
+  final ValueChanged<String>? onLink;
 
   @override
   Widget build(BuildContext context) {
@@ -71,6 +76,7 @@ class NeoAssistantHost extends StatelessWidget {
               timeFormatter: timeFormatter,
               trailingStatus: trailingStatus,
               fullScreen: narrow,
+              onLink: onLink,
             );
             final inset = narrow ? 16.0 : 24.0;
             final launcherSize = narrow ? 48.0 : 60.0;
@@ -91,27 +97,22 @@ class NeoAssistantHost extends StatelessWidget {
                 else
                   Positioned(
                     right: inset,
-                    bottom: inset + launcherSize + 16,
+                    bottom: inset,
                     width: math.min(424, box.maxWidth - 2 * inset),
-                    height: math.min(
-                      736,
-                      box.maxHeight - inset * 2 - launcherSize - 16,
-                    ),
+                    height: math.min(736, box.maxHeight - inset * 2),
                     child: IgnorePointer(
                       ignoring: !open,
                       child: _Reveal(open: open, child: panel),
                     ),
                   ),
-                if (!(narrow && open))
+                if (!open)
                   Positioned(
                     right: inset,
                     bottom: inset,
                     child: NeoAssistantLauncher(
                       controller: controller,
                       avatarBuilder: avatarBuilder,
-                      tooltip: open
-                          ? strings.minimise
-                          : strings.launcherTooltip,
+                      tooltip: strings.launcherTooltip,
                       size: launcherSize,
                     ),
                   ),
@@ -264,6 +265,7 @@ class NeoAssistantPanel extends StatefulWidget {
     this.timeFormatter = _defaultTime,
     this.trailingStatus,
     this.fullScreen = false,
+    this.onLink,
   });
 
   final NeoAssistantController controller;
@@ -274,6 +276,9 @@ class NeoAssistantPanel extends StatefulWidget {
   final String Function(DateTime time) timeFormatter;
   final Widget? trailingStatus;
   final bool fullScreen;
+
+  /// Opens an in-app destination from a link element.
+  final ValueChanged<String>? onLink;
 
   @override
   State<NeoAssistantPanel> createState() => _NeoAssistantPanelState();
@@ -444,13 +449,7 @@ class _NeoAssistantPanelState extends State<NeoAssistantPanel> {
           ),
           if (c.messages.isNotEmpty)
             button(Icons.edit_square, s.newChat, c.newChat),
-          button(
-            widget.fullScreen
-                ? Icons.close_rounded
-                : Icons.keyboard_arrow_down_rounded,
-            widget.fullScreen ? s.closeLabel : s.minimise,
-            c.hide,
-          ),
+          button(Icons.close_rounded, s.closeLabel, c.hide),
         ],
       ),
     );
@@ -560,6 +559,18 @@ class _NeoAssistantPanelState extends State<NeoAssistantPanel> {
                   copiedLabel: s.copied,
                 ),
               ],
+              for (final element in message.elements) ...<Widget>[
+                const SizedBox(height: 10),
+                NeoAssistantElementView(
+                  element: element,
+                  copyLabel: s.copy,
+                  copiedLabel: s.copied,
+                  shownOnceLabel: s.shownOnce,
+                  sendLabel: s.sendLabel,
+                  onChoose: message.interactive && !c.thinking ? c.send : null,
+                  onLink: widget.onLink,
+                ),
+              ],
               if (message.actions.isNotEmpty) ...<Widget>[
                 const SizedBox(height: 10),
                 Wrap(
@@ -616,6 +627,8 @@ class _NeoAssistantPanelState extends State<NeoAssistantPanel> {
             NeoApprovalCard(
               lead: s.waitingForOk,
               action: approval.action,
+              rows: approval.rows,
+              danger: approval.danger,
               allowLabel: s.allowOnce,
               denyLabel: s.notNow,
               onAllow: () => c.resolve(allow: true),

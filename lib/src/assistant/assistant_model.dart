@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 
+import 'assistant_elements.dart';
+
 /// What the assistant's avatar shows. Apps map it onto their own mascot.
 enum NeoAssistantMood { idle, look, thinking, waiting, done, blocked }
 
@@ -54,10 +56,18 @@ class NeoAssistantApproval {
     required this.action,
     required this.onAllow,
     this.onDeny,
+    this.rows = const <NeoAssistantFact>[],
+    this.danger = false,
   });
 
   /// What will happen, in a few words ("create key “Cursor”").
   final String action;
+
+  /// The exact settings that will be applied.
+  final List<NeoAssistantFact> rows;
+
+  /// Marks a change that cannot be undone (a deletion).
+  final bool danger;
   final Future<void> Function() onAllow;
   final Future<void> Function()? onDeny;
 }
@@ -72,6 +82,8 @@ class NeoAssistantMessage {
     this.actions = const <NeoAssistantAction>[],
     this.secret,
     this.error = false,
+    this.elements = const <NeoAssistantElement>[],
+    this.interactive = false,
   }) : time = time ?? DateTime.now();
 
   final NeoAssistantRole role;
@@ -85,6 +97,12 @@ class NeoAssistantMessage {
 
   /// The answer failed; shown as a tinted note instead of a bubble.
   final bool error;
+
+  /// Tool results shown below the text (tables, charts, choices, …).
+  final List<NeoAssistantElement> elements;
+
+  /// Its choices and forms still take an answer (it is the latest message).
+  final bool interactive;
 
   bool get isUser => role == NeoAssistantRole.user;
 }
@@ -120,7 +138,6 @@ class NeoAssistantStrings {
     required this.launcherTooltip,
     required this.closeLabel,
     required this.newChat,
-    required this.minimise,
     required this.thinking,
     required this.stepsCount,
     required this.waitingForOk,
@@ -133,6 +150,15 @@ class NeoAssistantStrings {
     required this.sendLabel,
     this.subtitle,
     this.sendHint,
+    this.shownOnce = 'Shown once: no longer visible.',
+    this.stepDone = 'Done',
+    this.stepRunning = 'Running',
+    this.stepFailed = 'Failed',
+    this.stepNeedsOk = 'Needs OK',
+    this.approved = 'Approved',
+    this.declined = 'Declined',
+    this.stopped = 'Stopped.',
+    this.limitReached = 'That took too many steps. Ask again in smaller parts.',
   });
 
   /// Panel title ("Setup help").
@@ -155,7 +181,6 @@ class NeoAssistantStrings {
   final String launcherTooltip;
   final String closeLabel;
   final String newChat;
-  final String minimise;
   final String thinking;
   final String Function(int count) stepsCount;
   final String waitingForOk;
@@ -166,16 +191,30 @@ class NeoAssistantStrings {
   final String failed;
   final String messageLabel;
   final String sendLabel;
+
+  /// Shown instead of a secret that was already delivered.
+  final String shownOnce;
+  final String stepDone;
+  final String stepRunning;
+  final String stepFailed;
+  final String stepNeedsOk;
+  final String approved;
+  final String declined;
+  final String stopped;
+  final String limitReached;
 }
 
 /// Holds one assistant conversation. The app answers in [onSend] by calling
 /// [reply], [ask] or [fail]; the widgets only read this.
 class NeoAssistantController extends ChangeNotifier {
-  NeoAssistantController({required this.onSend});
+  NeoAssistantController({required this.onSend, this.onNewChat});
 
   /// Called with each user message; finish when the answer is in.
   final Future<void> Function(NeoAssistantController assistant, String text)
   onSend;
+
+  /// Called when the user starts a new chat (to forget it server-side).
+  final Future<void> Function()? onNewChat;
 
   final List<NeoAssistantMessage> _messages = <NeoAssistantMessage>[];
   List<NeoAssistantMessage> get messages =>
@@ -220,11 +259,31 @@ class NeoAssistantController extends ChangeNotifier {
   }
 
   /// Clears the conversation; an answer still on its way is dropped.
-  void newChat() => _set(() {
-    _generation++;
-    _messages.clear();
-    _approval = null;
-    _thinking = false;
+  void newChat() {
+    _set(() {
+      _generation++;
+      _messages.clear();
+      _approval = null;
+      _thinking = false;
+    });
+    onNewChat?.call();
+  }
+
+  /// Replaces the whole conversation with one the server holds.
+  void sync({
+    required List<NeoAssistantMessage> messages,
+    required bool thinking,
+    NeoAssistantApproval? approval,
+  }) => _set(() {
+    final grew =
+        messages.length > _messages.length ||
+        (approval != null && _approval == null);
+    _messages
+      ..clear()
+      ..addAll(messages);
+    _thinking = thinking;
+    _approval = approval;
+    if (grew && !_open) _unread = true;
   });
 
   Future<void> send(String text) async {
