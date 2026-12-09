@@ -24,6 +24,12 @@ dev_dependencies:
   flutter_lints: ^5.0.0
 
 flutter:
+  # Native macOS side of NeoSystemGrants (privacy permission repair).
+  plugin:
+    platforms:
+      macos:
+        pluginClass: NeoSystemGrantsPlugin
+
   # The web boot splash (boot_splash.js/.css), served to apps at
   # assets/packages/neolabs_flutter/assets/web/.
   assets:

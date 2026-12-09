@@ -28,6 +28,7 @@ export 'src/page_reload.dart';
 export 'src/password_strength.dart';
 export 'src/pairing_link.dart';
 export 'src/sensitive_blur.dart';
+export 'src/system_grants.dart';
 export 'src/assistant/assistant_elements.dart';
 export 'src/assistant/assistant_model.dart';
 export 'src/assistant/assistant_parts.dart';
