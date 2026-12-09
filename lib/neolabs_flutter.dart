@@ -34,3 +34,6 @@ export 'src/assistant/assistant_model.dart';
 export 'src/assistant/assistant_parts.dart';
 export 'src/assistant/assistant_panel.dart';
 export 'src/assistant/assistant_session.dart';
+export 'src/mascot/assistant_mascot.dart';
+export 'src/mascot/mascot_mood.dart';
+export 'src/mascot/neo_mascot.dart';
