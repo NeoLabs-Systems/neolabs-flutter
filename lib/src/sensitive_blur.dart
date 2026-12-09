@@ -10,7 +10,7 @@ class NeoSensitiveBlur extends StatefulWidget {
     super.key,
     required this.child,
     this.enabled = true,
-    this.sigma = 5.0,
+    this.sigma = 4.0,
     this.duration = const Duration(milliseconds: 160),
     this.revealOnTap = true,
     this.revealOnFocus = true,
@@ -38,19 +38,40 @@ class _NeoSensitiveBlurState extends State<NeoSensitiveBlur> {
   Widget build(BuildContext context) {
     if (!widget.enabled) return widget.child;
 
+    // Hidden reads as a frosted chip the size of the content: blurred inside
+    // its own rounded bounds, so nothing smears past its edges, under a faint
+    // tint of the text colour that gives it a clear shape on any background.
+    final tint =
+        DefaultTextStyle.of(context).style.color ??
+        Theme.of(context).colorScheme.onSurface;
     Widget content = TweenAnimationBuilder<double>(
-      tween: Tween<double>(end: _revealed ? 0.0 : widget.sigma),
+      tween: Tween<double>(end: _revealed ? 0.0 : 1.0),
       duration: widget.duration,
       curve: Curves.easeOut,
-      builder: (context, sigma, child) {
-        if (sigma <= 0.05) return child!;
-        return ImageFiltered(
-          imageFilter: ImageFilter.blur(
-            sigmaX: sigma,
-            sigmaY: sigma,
-            tileMode: TileMode.decal,
+      builder: (context, hidden, child) {
+        if (hidden <= 0.01) return child!;
+        final sigma = widget.sigma * hidden;
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(6),
+          child: Stack(
+            children: <Widget>[
+              ImageFiltered(
+                imageFilter: ImageFilter.blur(
+                  sigmaX: sigma,
+                  sigmaY: sigma,
+                  tileMode: TileMode.decal,
+                ),
+                child: child,
+              ),
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: ColoredBox(
+                    color: tint.withValues(alpha: 0.10 * hidden),
+                  ),
+                ),
+              ),
+            ],
           ),
-          child: child,
         );
       },
       child: widget.child,
