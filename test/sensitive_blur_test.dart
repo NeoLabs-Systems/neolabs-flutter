@@ -37,9 +37,7 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(
-          body: Center(
-            child: NeoSensitiveBlur(child: Text('192.168.1.42')),
-          ),
+          body: Center(child: NeoSensitiveBlur(child: Text('192.168.1.42'))),
         ),
       ),
     );
@@ -70,5 +68,38 @@ void main() {
     );
 
     expect(find.byType(ImageFiltered), findsNothing);
+  });
+
+  testWidgets('NeoSensitiveBlur.field blurs inside the field until focused', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 300,
+              child: NeoSensitiveBlur.field(
+                child: TextField(
+                  decoration: InputDecoration(labelText: 'Email'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    // The field itself is never filtered, only what lies behind the pane.
+    expect(find.byType(BackdropFilter), findsOneWidget);
+    expect(find.byType(ImageFiltered), findsNothing);
+    final field = tester.getRect(find.byType(TextField));
+    final pane = tester.getRect(find.byType(BackdropFilter));
+    expect(pane.left, greaterThan(field.left));
+    expect(pane.top, greaterThan(field.top));
+
+    await tester.tap(find.byType(TextField));
+    await tester.pumpAndSettle();
+    expect(find.byType(BackdropFilter), findsNothing);
   });
 }
